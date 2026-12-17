@@ -46,6 +46,10 @@ A named action the user can run, with an id, title, category, optional default k
 **Command palette**
 The Ctrl+Shift+P list of every command that can run right now.
 
+**Toast**
+The short message at the top of the editor (or the welcome screen) that says what just happened, perhaps with a button such as Undo, and goes away on its own. In code it's the `note`, shown with `flash()`.
+_Avoid:_ notification, popup, snackbar.
+
 **First-time hint**
 A toast, closed with Got it, that explains one thing the first time the student meets it (Live/Source, first build, first error). There are at most three, shown one at a time. Help → Show Hints Again brings them back.
 
@@ -62,3 +66,17 @@ What the document sits on: the palette's own paper stock (Cream wove, Ivory laid
 
 **Endpaper**
 A vault's marbled sheet, generated from its palette, marbling pattern, tone and seed. It shows on the welcome screen and behind the PDF.
+
+## Updates
+
+**Ready update**
+A newer endleaf, found on GitHub Releases and downloaded in the background, waiting to install. It installs the next time endleaf quits, whether or not the student clicks Restart. Only the installed app updates; a copy run from source never checks.
+
+**Update toast**
+The toast that says a ready update is waiting ("endleaf ⟨version⟩ is ready."), with Restart, What's new and ×. Closing it doesn't stop the update installing on quit.
+
+**Restart**
+The update toast's button: runs the normal close flow (asking about unsaved files), then installs the ready update and opens endleaf again. Cancelled, endleaf carries on and the update waits for the next quit.
+
+**Release page**
+A version's page on the repo's GitHub Releases (`…/releases/tag/v⟨version⟩`), with its notes and installer. The update toast's What's new opens it.
