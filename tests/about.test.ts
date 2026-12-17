@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bugReportUrl, emailReportUrl, featureRequestUrl } from '../src/shared/about'
+import { bugReportUrl, emailReportUrl, featureRequestUrl, isReportUrl } from '../src/shared/about'
 
 const INFO = { version: '0.2.0', os: 'Windows 10.0.19045 (x64)' }
 const NEW_ISSUE = 'https://github.com/joe-p-anderson/latex-editor/issues/new'
@@ -55,5 +55,27 @@ describe('Email a Report', () => {
   it('encodes spaces as %20, which mail apps read, not +', () => {
     expect(mail).not.toContain('+')
     expect(mail).toContain('endleaf%20bug%20report')
+  })
+})
+
+describe('the report links the main process lets open', () => {
+  it('include the three the app builds', () => {
+    for (const url of [bugReportUrl(INFO), featureRequestUrl(INFO), emailReportUrl(INFO)]) expect(isReportUrl(url), url).toBe(true)
+  })
+
+  it.each([
+    'mailto:someone@example.com?subject=hi',
+    'mailto:someone@example.com',
+    `${NEW_ISSUE}`,
+    `${NEW_ISSUE}?body=hi`,
+    `${NEW_ISSUE}?template=other.yml`,
+    `${NEW_ISSUE}?template=bug_report.yml.evil`,
+    'https://github.com/someone-else/latex-editor/issues/new?template=bug_report.yml',
+    'http://github.com/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',
+    'https://github.com.evil.com/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',
+    'file:///C:/Windows/System32/calc.exe',
+    'not a url',
+  ])('leave out %s', (url) => {
+    expect(isReportUrl(url)).toBe(false)
   })
 })

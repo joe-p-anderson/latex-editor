@@ -23,7 +23,7 @@
   import CommandPalette from './lib/CommandPalette.svelte'
   import ShortcutsPanel from './lib/ShortcutsPanel.svelte'
   import AboutDialog from './lib/AboutDialog.svelte'
-  import { issueUrl, type AboutInfo } from '@shared/about'
+  import { bugReportUrl, emailReportUrl, featureRequestUrl, type AboutInfo } from '@shared/about'
   import { CommandRegistry, type Command, type Context } from './lib/commands'
   import { coreCommands } from './lib/coreCommands'
   import { gettingStartedCommand } from './lib/gettingStarted'
@@ -315,7 +315,9 @@
       recompile: () => !!active && (compile(active), true),
       syncForward: () => void syncForward(),
       keyboardShortcuts: () => (shortcuts = true),
-      reportIssue: async () => void window.api.openExternal(issueUrl(await window.api.about())),
+      reportBug: async () => void window.api.openExternal(bugReportUrl(await window.api.about())),
+      requestFeature: async () => void window.api.openExternal(featureRequestUrl(await window.api.about())),
+      emailReport: async () => void window.api.openExternal(emailReportUrl(await window.api.about())),
       about: async () => void (about = await window.api.about()),
     }),
     showHintsAgainCommand(),

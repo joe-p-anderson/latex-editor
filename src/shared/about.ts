@@ -46,3 +46,19 @@ export function emailReportUrl(info: Prefill): string {
   const body = `What happened, and what did you expect?\n\n\nSteps to reproduce\n\n\n---\nendleaf ${info.version} on ${info.os}\n`
   return `mailto:?subject=${encodeURIComponent('endleaf bug report')}&body=${encodeURIComponent(body)}`
 }
+
+/**
+ * Whether `url` is one of the report links: one of the two issue forms, or an
+ * email with no recipient. The main process opens these and no other report links.
+ */
+export function isReportUrl(url: string): boolean {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  if (u.protocol === 'mailto:') return u.pathname === ''
+  const template = u.searchParams.get('template')
+  return `${u.origin}${u.pathname}` === ISSUES && Object.values(ISSUE_FORMS).some((f) => f.template === template)
+}
