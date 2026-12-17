@@ -397,7 +397,7 @@ export interface Api {
 export type UpdateCheck =
   | { kind: 'up-to-date'; version: string }
   | { kind: 'downloading'; version: string }
-  | { kind: 'ready'; version: string }
+  | ({ kind: 'ready' } & UpdateReady)
   | { kind: 'failed' }
   | { kind: 'unpackaged' }
 

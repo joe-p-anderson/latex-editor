@@ -94,12 +94,12 @@ describe('the Help menu', () => {
     return flat(menuBar(reg.all(), ctx, false).find((m) => m.label === 'Help')!.items)
   }
 
-  it('has the eight items in order, those registered later in their places', () => {
-    expect(help().map((n) => n.label)).toEqual(['Keyboard Shortcuts', 'Getting Started', 'Maths Shortcuts…', 'Show Hints Again', 'Report a Bug…', 'Request a Feature…', 'Email a Report…', 'About endleaf'])
+  it('has the nine items in order, those registered later in their places', () => {
+    expect(help().map((n) => n.label)).toEqual(['Keyboard Shortcuts', 'Getting Started', 'Maths Shortcuts…', 'Show Hints Again', 'Report a Bug…', 'Request a Feature…', 'Email a Report…', 'Check for Updates…', 'About endleaf'])
   })
 
   it('keeps the core ones in order without the others', () => {
-    expect(help(TEX, []).map((n) => n.label)).toEqual(['Keyboard Shortcuts', 'Maths Shortcuts…', 'Report a Bug…', 'Request a Feature…', 'Email a Report…', 'About endleaf'])
+    expect(help(TEX, []).map((n) => n.label)).toEqual(['Keyboard Shortcuts', 'Maths Shortcuts…', 'Report a Bug…', 'Request a Feature…', 'Email a Report…', 'Check for Updates…', 'About endleaf'])
   })
 
   it('has Maths Shortcuts moved there from Edit', () => {
@@ -108,7 +108,7 @@ describe('the Help menu', () => {
 
   it('works with no vault open, but for Maths Shortcuts, which edits the vault’s file', () => {
     const enabled = help({ vault: false, editor: false, tex: false, build: true }, []).filter((n) => n.enabled).map((n) => n.label)
-    expect(enabled).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Request a Feature…', 'Email a Report…', 'About endleaf'])
+    expect(enabled).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Request a Feature…', 'Email a Report…', 'Check for Updates…', 'About endleaf'])
   })
 
   it('leaves the Keyboard Shortcuts chord out of the native menu, which has no chords', () => {

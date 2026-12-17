@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { BibInfo, CompileResult, EditorContext, PaperInfo, Problem, QuickFix, SectionTarget, TextEdit, TreeNode, VaultInfo, NewVaultPick } from '@shared/api'
+  import type { BibInfo, CompileResult, EditorContext, PaperInfo, Problem, QuickFix, SectionTarget, TextEdit, TreeNode, VaultInfo, NewVaultPick, UpdateReady } from '@shared/api'
   import { dirOf, isDocument, magicRoot, parseIncludes, rootComment, type Include } from '@shared/project'
   import { extractRange, extractSection, includeBlock, inlineInclude, moveInclude, placeNewFile, renameIncludes, renumberPlan, slugify, toggleInclude } from '@shared/paperedit'
   import PaperMap, { type PaperMapActions } from './lib/PaperMap.svelte'
@@ -106,6 +106,16 @@
   let noteAction = $state<NoteAction | null>(null)
   let noteTimer: ReturnType<typeof setTimeout> | undefined
   /** `onExpire` runs when the message goes away without its action being taken (timed out, or replaced). */
+  /** The update toast: a downloaded update installs on quit anyway; this offers to restart now. */
+  function updateReady({ version, notesUrl }: UpdateReady): void {
+    flash(`endleaf ${version} is ready.`, {
+      label: 'Restart',
+      run: () => void window.api.restartToUpdate(),
+      also: { label: "What's new", run: () => void window.api.openExternal(notesUrl) },
+      closable: true,
+      ms: 15000,
+    })
+  }
   function flash(msg: string, action?: NoteAction): void {
     noteAction?.onExpire?.()
     note = msg
@@ -328,6 +338,14 @@
       reportBug: async () => void window.api.openExternal(bugReportUrl(await window.api.about())),
       requestFeature: async () => void window.api.openExternal(featureRequestUrl(await window.api.about())),
       emailReport: async () => void window.api.openExternal(emailReportUrl(await window.api.about())),
+      checkForUpdates: async () => {
+        const found = await window.api.checkForUpdates()
+        if (found.kind === 'up-to-date') flash(`endleaf is up to date (${found.version})`)
+        else if (found.kind === 'downloading') flash(`Downloading endleaf ${found.version}…`)
+        else if (found.kind === 'ready') updateReady(found)
+        else if (found.kind === 'failed') flash("Couldn't check for updates. Are you online?")
+        else flash('Updates are only checked in the installed app')
+      },
       about: async () => void (about = await window.api.about()),
     }),
     showHintsAgainCommand(),
@@ -1086,16 +1104,7 @@
     })
     // Restart to update runs the same close flow; the main process installs if it may close.
     const offRestart = window.api.onRestartRequested(() => settleUnsaved('closing'))
-    // A downloaded update installs on quit anyway; the toast offers to restart now.
-    const offUpdate = window.api.onUpdateReady(({ version, notesUrl }) =>
-      flash(`endleaf ${version} is ready.`, {
-        label: 'Restart',
-        run: () => void window.api.restartToUpdate(),
-        also: { label: "What's new", run: () => void window.api.openExternal(notesUrl) },
-        closable: true,
-        ms: 15000,
-      }),
-    )
+    const offUpdate = window.api.onUpdateReady(updateReady)
     const offVault = window.api.onVaultChanged((v) => (vault = v))
     const offPlugins = window.api.onPluginsChanged((states) => plugins.apply(states))
     // Menu items send a command id (or the spelling checkbox's state).

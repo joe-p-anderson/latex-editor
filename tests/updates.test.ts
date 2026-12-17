@@ -227,7 +227,7 @@ describe('UpdateController.checkNow (Help → Check for Updates…)', () => {
     controller.start()
     await flush()
     updater.downloaded('0.2.1')
-    expect(await controller.checkNow()).toEqual({ kind: 'ready', version: '0.2.1' })
+    expect(await controller.checkNow()).toEqual({ kind: 'ready', version: '0.2.1', notesUrl: 'https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1' })
     expect(updater.checks).toBe(1)
   })
 

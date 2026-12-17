@@ -133,7 +133,7 @@ export class UpdateController {
       case 'checking':
         return { kind: 'downloading', version: this.latest }
       case 'ready':
-        return { kind: 'ready', version: this.latest }
+        return { kind: 'ready', version: this.latest, notesUrl: releaseNotesUrl(this.latest) }
       default:
         return { kind: 'up-to-date', version: this.latest }
     }

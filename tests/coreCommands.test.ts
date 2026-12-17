@@ -210,6 +210,28 @@ describe('Help → the report items', () => {
   })
 })
 
+describe('Help → Check for Updates…', () => {
+  it('comes after Email a Report… and before About endleaf', () => {
+    const help = registry().reg.all()
+    const order = (id: string) => help.find((c) => c.id === id)!.menuOrder!
+    expect(order('help.checkForUpdates')).toBeGreaterThan(order('help.emailReport'))
+    expect(order('help.checkForUpdates')).toBeLessThan(order('help.about'))
+    expect(registry().reg.get('help.checkForUpdates')!.category).toBe('Help')
+  })
+
+  it('is in the palette with or without a vault, found by update, version and upgrade', () => {
+    for (const ctx of [NONE, TEX]) expect(labels(ctx)).toContain('Help: Check for Updates…')
+    const found = (q: string) => searchCommands(registry().reg.available(NONE), q).map((c) => c.id)
+    for (const q of ['update', 'version', 'upgrade']) expect(found(q)).toContain('help.checkForUpdates')
+  })
+
+  it('runs the update check', () => {
+    const { reg, ran } = registry()
+    reg.run('help.checkForUpdates', NONE)
+    expect(ran).toEqual(['checkForUpdates'])
+  })
+})
+
 describe('the empty editor', () => {
   it('lists the main keys from the registry, as a .tex file would run them', () => {
     const { reg } = registry()

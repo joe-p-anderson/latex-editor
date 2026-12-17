@@ -63,6 +63,8 @@ export interface CoreActions {
   reportBug(): void
   requestFeature(): void
   emailReport(): void
+  /** Help → Check for Updates…: checks now and says what it found. */
+  checkForUpdates(): void
   about(): void
 }
 
@@ -155,6 +157,7 @@ export function coreCommands(a: CoreActions): Command[] {
     { id: 'help.reportBug', title: 'Report a Bug…', category: 'Help', keywords: ['bug', 'issue', 'problem', 'github'], menuOrder: 50, run: always(a.reportBug) },
     { id: 'help.requestFeature', title: 'Request a Feature…', category: 'Help', keywords: ['idea', 'suggestion', 'feature', 'github'], menuOrder: 52, run: always(a.requestFeature) },
     { id: 'help.emailReport', title: 'Email a Report…', category: 'Help', keywords: ['email', 'mail', 'bug', 'no account'], menuOrder: 54, run: always(a.emailReport) },
+    { id: 'help.checkForUpdates', title: 'Check for Updates…', category: 'Help', keywords: ['update', 'version', 'upgrade'], menuOrder: 56, run: always(a.checkForUpdates) },
     { id: 'help.about', title: 'About endleaf', category: 'Help', keywords: ['version'], menuOrder: 60, run: always(a.about) },
   ]
 }
