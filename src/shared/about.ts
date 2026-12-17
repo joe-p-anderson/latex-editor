@@ -11,7 +11,9 @@ export interface AboutInfo {
   tex: string | null
 }
 
-export const ISSUES = 'https://github.com/joe-p-anderson/latex-editor/issues/new'
+import { REPO, repoPage } from './repo'
+
+export const ISSUES = `${REPO}/issues/new`
 
 /** Where to get a TeX distribution: the no-TeX card links here, and the main process lets these open. */
 export const TEX_DOWNLOADS = { miktex: 'https://miktex.org/download', texLive: 'https://tug.org/texlive/' } as const
@@ -47,18 +49,30 @@ export function emailReportUrl(info: Prefill): string {
   return `mailto:?subject=${encodeURIComponent('endleaf bug report')}&body=${encodeURIComponent(body)}`
 }
 
+/** Whether `params` holds only keys from `allowed`, each at most once. */
+function onlyParams(params: URLSearchParams, allowed: readonly string[]): boolean {
+  const keys = [...params.keys()]
+  return keys.every((k) => allowed.includes(k)) && new Set(keys).size === keys.length
+}
+
 /**
- * Whether `url` is one of the report links: one of the two issue forms, or an
- * email with no recipient. The main process opens these and no other report links.
+ * Whether `url` is one of the report links: one of the two issue forms with
+ * nothing filled in but its own fields, or an email with no recipient (none
+ * in the address, nor in to, cc or bcc) and only a subject and body. The main
+ * process opens these and no other report links.
  */
 export function isReportUrl(url: string): boolean {
-  let u: URL
-  try {
-    u = new URL(url)
-  } catch {
-    return false
+  if (url.startsWith('mailto:')) {
+    let u: URL
+    try {
+      u = new URL(url)
+    } catch {
+      return false
+    }
+    return u.pathname === '' && !u.hash && onlyParams(u.searchParams, ['subject', 'body'])
   }
-  if (u.protocol === 'mailto:') return u.pathname === ''
-  const template = u.searchParams.get('template')
-  return `${u.origin}${u.pathname}` === ISSUES && Object.values(ISSUE_FORMS).some((f) => f.template === template)
+  const page = repoPage(url)
+  if (page?.path !== 'issues/new') return false
+  const form = Object.values(ISSUE_FORMS).find((f) => f.template === page.params.get('template'))
+  return !!form && onlyParams(page.params, ['template', ...form.fields])
 }

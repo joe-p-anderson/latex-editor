@@ -63,13 +63,36 @@ describe('the report links the main process lets open', () => {
     for (const url of [bugReportUrl(INFO), featureRequestUrl(INFO), emailReportUrl(INFO)]) expect(isReportUrl(url), url).toBe(true)
   })
 
+  it('include a form with fewer of its fields filled in, and an email with only a subject or none', () => {
+    for (const url of [`${NEW_ISSUE}?template=bug_report.yml`, `${NEW_ISSUE}?template=feature_request.yml&version=0.2.0`, 'mailto:?subject=hi', 'mailto:'])
+      expect(isReportUrl(url), url).toBe(true)
+  })
+
   it.each([
     'mailto:someone@example.com?subject=hi',
     'mailto:someone@example.com',
+    // A recipient can hide in the query too.
+    'mailto:?to=someone@example.com&subject=hi',
+    'mailto:?cc=someone@example.com',
+    'mailto:?bcc=someone@example.com',
+    'mailto:?subject=hi&TO=someone@example.com',
+    'mailto:?attach=C:/secret.txt',
+    'mailto:?subject=a&subject=b',
     `${NEW_ISSUE}`,
     `${NEW_ISSUE}?body=hi`,
     `${NEW_ISSUE}?template=other.yml`,
     `${NEW_ISSUE}?template=bug_report.yml.evil`,
+    // Only the template and that form's own fields: nothing else filled in.
+    `${NEW_ISSUE}?template=bug_report.yml&version=0.2.0&os=Windows&title=hi`,
+    `${NEW_ISSUE}?template=bug_report.yml&body=hi`,
+    `${NEW_ISSUE}?template=bug_report.yml&labels=x&assignees=someone`,
+    `${NEW_ISSUE}?template=feature_request.yml&version=0.2.0&os=Windows`,
+    `${NEW_ISSUE}?template=bug_report.yml&template=feature_request.yml`,
+    `${NEW_ISSUE}?template=bug_report.yml&version=1&version=2`,
+    `${NEW_ISSUE}?template=bug_report.yml#x`,
+    'https://someone@github.com/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',
+    'https://someone:pw@github.com/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',
+    'https://github.com:444/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',
     'https://github.com/someone-else/latex-editor/issues/new?template=bug_report.yml',
     'http://github.com/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',
     'https://github.com.evil.com/joe-p-anderson/latex-editor/issues/new?template=bug_report.yml',

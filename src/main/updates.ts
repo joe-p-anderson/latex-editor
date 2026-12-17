@@ -3,6 +3,7 @@
 // an update is ready. It takes the updater and a scheduler, so tests pass fakes
 // for electron-updater's autoUpdater and the clock.
 import type { UpdateCheck } from '../shared/api'
+import { REPO, repoPage } from '../shared/repo'
 
 /** The parts of electron-updater's autoUpdater the controller uses. */
 export interface Updater {
@@ -32,10 +33,13 @@ export interface UpdateControllerOptions {
 }
 
 /** The repo's releases; the update toast's What's new opens one, and only these pages may open. */
-export const RELEASES = 'https://github.com/joe-p-anderson/latex-editor/releases'
+export const RELEASES = `${REPO}/releases`
 export const releaseNotesUrl = (version: string): string => `${RELEASES}/tag/v${version}`
-/** One of the repo's release pages (…/releases/tag/v<version>), and nothing else under it. */
-export const isReleasePage = (url: string): boolean => /^v[\w.-]+$/.test(url.startsWith(`${RELEASES}/tag/`) ? url.slice(`${RELEASES}/tag/`.length) : '')
+/** One of the repo's release pages (…/releases/tag/v<version>), with no query, and nothing else under it. */
+export function isReleasePage(url: string): boolean {
+  const page = repoPage(url)
+  return !!page && page.params.size === 0 && /^releases\/tag\/v[\w.-]+$/.test(page.path)
+}
 
 export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
 

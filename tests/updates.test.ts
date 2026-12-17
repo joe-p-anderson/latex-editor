@@ -264,4 +264,16 @@ describe('isReleasePage', () => {
     expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1?x=1')).toBe(false)
     expect(isReleasePage('https://github.com/someone-else/latex-editor/releases/tag/v0.2.1')).toBe(false)
   })
+
+  it.each([
+    'https://someone@github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1',
+    'https://github.com:444/joe-p-anderson/latex-editor/releases/tag/v0.2.1',
+    'http://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1',
+    'https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1#x',
+    'https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1/',
+    'https://github.com/joe-p-anderson/latex-editor/releases/tag/0.2.1',
+    'not a url',
+  ])('leaves out %s', (url) => {
+    expect(isReleasePage(url)).toBe(false)
+  })
 })
