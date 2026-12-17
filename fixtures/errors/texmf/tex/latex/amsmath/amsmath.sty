@@ -1,0 +1,40 @@
+% Stand-in for amsmath.sty, read by the unit tests in place of the real one.
+% The committed logs in ../../../../logs load amsmath from the TeX
+% distribution; tests/helpers.ts points those paths here, so the "did you
+% mean" suggestions don't depend on MiKTeX being installed. Only the names
+% matter: the tests scan definitions, they don't run TeX.
+\newenvironment{align}{}{}
+\newenvironment{align*}{}{}
+\newenvironment{alignat}{}{}
+\newenvironment{alignat*}{}{}
+\newenvironment{aligned}{}{}
+\newenvironment{alignedat}{}{}
+\newenvironment{flalign}{}{}
+\newenvironment{flalign*}{}{}
+\newenvironment{gather}{}{}
+\newenvironment{gather*}{}{}
+\newenvironment{gathered}{}{}
+\newenvironment{multline}{}{}
+\newenvironment{multline*}{}{}
+\newenvironment{split}{}{}
+\newenvironment{subequations}{}{}
+\newenvironment{equation*}{}{}
+\newenvironment{cases}{}{}
+\newenvironment{matrix}{}{}
+\newenvironment{pmatrix}{}{}
+\newenvironment{bmatrix}{}{}
+\newenvironment{Bmatrix}{}{}
+\newenvironment{vmatrix}{}{}
+\newenvironment{Vmatrix}{}{}
+\newenvironment{smallmatrix}{}{}
+\DeclareRobustCommand{\text}{}
+\newcommand{\eqref}{}
+\newcommand{\tag}{}
+\newcommand{\notag}{}
+\newcommand{\nonumber}{}
+\newcommand{\intertext}{}
+\newcommand{\dfrac}{}
+\newcommand{\tfrac}{}
+\newcommand{\binom}{}
+\newcommand{\operatorname}{}
+\newcommand{\DeclareMathOperator}{}

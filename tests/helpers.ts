@@ -1,7 +1,22 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 
 export const ERRORS_VAULT = resolve(import.meta.dirname, '../fixtures/errors')
+const FIXTURES = resolve(import.meta.dirname, '../fixtures')
+/** Stand-ins for the TeX distribution's files, so suggestions don't need MiKTeX. */
+const TEXMF = join(ERRORS_VAULT, 'texmf')
+
+/**
+ * A committed log, with the absolute paths of the machine that made it moved
+ * into this repo: the template classes to fixtures/, and the TeX
+ * distribution's files to the stand-ins in fixtures/errors/texmf (a file with
+ * no stand-in is simply not found, as on a machine without TeX).
+ */
+function relocate(log: string): string {
+  return log
+    .replace(/[A-Za-z]:\\[^\s()]*?\\fixtures\\/g, () => FIXTURES + sep)
+    .replace(/[A-Za-z]:\\[^\s()]*?\\MiKTeX\\/g, () => TEXMF + sep)
+}
 
 export interface Expectation {
   rule: string
@@ -35,7 +50,7 @@ export function errorCases(): ErrorCase[] {
       return {
         name,
         tex,
-        log: readFileSync(join(ERRORS_VAULT, 'logs', `${name}.log`), 'utf8'),
+        log: relocate(readFileSync(join(ERRORS_VAULT, 'logs', `${name}.log`), 'utf8')),
         expect: {
           rule: m[1],
           line: m[2] ? Number(m[2]) : undefined,

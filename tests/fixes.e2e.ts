@@ -14,7 +14,7 @@ const dir = mkdtempSync(join(tmpdir(), 'latex-editor-e2e-'))
 let vault: Vault
 
 beforeAll(async () => {
-  cpSync(ERRORS_VAULT, dir, { recursive: true, filter: (src) => !/[\\/](logs|\.texcache|pdf)$/.test(src) })
+  cpSync(ERRORS_VAULT, dir, { recursive: true, filter: (src) => !/[\\/](logs|\.texcache|pdf|texmf)$/.test(src) })
   // The copy lives elsewhere, so point it at the template library absolutely.
   writeFileSync(join(dir, '.vault.json'), JSON.stringify({ templates: resolve(ERRORS_VAULT, '../_templates') }))
   vault = new Vault(dir)

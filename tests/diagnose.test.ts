@@ -1,8 +1,9 @@
 // Each broken document in fixtures/errors declares, in its first line, what
 // the headline problem should be. The committed logs make this run without TeX.
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { loadedFiles } from '../src/main/macros'
 import type { Problem } from '../src/shared/api'
 import { applyEdits } from '../src/shared/edits'
 import { diagnoseContext } from '../src/main/compile'
@@ -13,6 +14,15 @@ import { ERRORS_VAULT, errorCases } from './helpers'
 
 const vault = new Vault(ERRORS_VAULT)
 beforeAll(() => vault.load())
+
+// The logs were saved on one machine. Every file they load must resolve inside
+// the repo, or suggestions depend on where the repo and TeX are installed.
+it('reads definitions only from files inside the repo', () => {
+  const repo = resolve(import.meta.dirname, '..')
+  for (const { name, log } of errorCases()) {
+    for (const f of loadedFiles(log, ERRORS_VAULT)) expect(f.startsWith(repo), `${name}: ${f}`).toBe(true)
+  }
+})
 
 /** The problem a user should look at first. */
 const headline = (ps: Problem[]) => ps.find((p) => !p.hidden && !p.followOn)
