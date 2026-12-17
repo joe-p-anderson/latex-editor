@@ -32,7 +32,22 @@ jobs:
 
       - run: npm run build
 
-      - name: Package and upload to a draft release
+      # electron-builder uploads its three files at once. With no release to
+      # upload into, two uploads each made their own draft (v0.2.0 and v0.2.1
+      # each ended up split across two releases). Making the draft first gives
+      # them one release to share.
+      - name: Create the draft release
+        shell: bash
+        run: |
+          if gh release list --limit 100 --json tagName -q '.[].tagName' | grep -qx "$GITHUB_REF_NAME"; then
+            echo "A release for $GITHUB_REF_NAME already exists"
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes ""
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Package and upload to the draft release
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
