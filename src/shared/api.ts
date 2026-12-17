@@ -310,7 +310,7 @@ export interface Api {
   reloadWords(): Promise<void>
   /** Keeps the View → Check Spelling tick in step. */
   setSpellcheckMenu(on: boolean): Promise<void>
-  /** Opens a credit link (Detexify's sites) or a new endleaf issue in the browser; no other sites. */
+  /** Opens a link in the browser: a credit (Detexify's sites), a TeX download, a report item (the issue forms, an email with no recipient) or a release page; no others. */
   openExternal(url: string): Promise<void>
   /** The version, Electron/Chromium versions, OS and TeX distribution, for Help → About and the report items. */
   about(): Promise<AboutInfo>
@@ -336,7 +336,7 @@ export interface Api {
   /** Help → Check for Updates…: checks GitHub Releases now and says what it found. */
   checkForUpdates(): Promise<UpdateCheck>
   /** The update toast's Restart: once the close flow lets the window close, installs the ready update and relaunches. */
-  restartToUpdate(): Promise<void>
+  restartToUpdate(): Promise<RestartOutcome>
   /** An update has downloaded and installs on quit: its version, and its release page on GitHub. */
   onUpdateReady(cb: (info: UpdateReady) => void): () => void
   /** Restart to update wants the window closed: `cb` runs the close flow and resolves whether it may. */
@@ -400,6 +400,13 @@ export type UpdateCheck =
   | ({ kind: 'ready' } & UpdateReady)
   | { kind: 'failed' }
   | { kind: 'unpackaged' }
+
+/**
+ * What the update toast's Restart did: the installer is starting and endleaf
+ * quits, the close flow was cancelled, the vault wouldn't close or the
+ * installer wouldn't start (endleaf carries on), or no update was ready.
+ */
+export type RestartOutcome = 'installing' | 'cancelled' | 'failed' | 'not-ready'
 
 /** A downloaded update, ready to install. */
 export interface UpdateReady {

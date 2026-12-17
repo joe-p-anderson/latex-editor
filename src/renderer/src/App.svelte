@@ -105,47 +105,44 @@
   type NoteAction = { label: string; run: () => void; onExpire?: () => void; also?: { label: string; run: () => void }; closable?: boolean; ms?: number }
   let noteAction = $state<NoteAction | null>(null)
   let noteTimer: ReturnType<typeof setTimeout> | undefined
+  /** Takes the note down, returning the action it offered. */
+  function clearNote(): NoteAction | null {
+    const action = noteAction
+    clearTimeout(noteTimer)
+    note = null
+    noteAction = null
+    return action
+  }
   /** `onExpire` runs when the message goes away without its action being taken (timed out, or replaced). */
+  function flash(msg: string, action?: NoteAction): void {
+    clearNote()?.onExpire?.()
+    note = msg
+    noteAction = action ?? null
+    noteTimer = setTimeout(() => clearNote()?.onExpire?.(), action?.ms ?? (action ? 6000 : 3500))
+  }
   /** The update toast: a downloaded update installs on quit anyway; this offers to restart now. */
   function updateReady({ version, notesUrl }: UpdateReady): void {
     flash(`endleaf ${version} is ready.`, {
       label: 'Restart',
-      run: () => void window.api.restartToUpdate(),
+      run: async () => {
+        if ((await window.api.restartToUpdate()) === 'failed') flash(`Couldn't install endleaf ${version}. It will try again when endleaf quits.`)
+      },
       also: { label: "What's new", run: () => void window.api.openExternal(notesUrl) },
       closable: true,
       ms: 15000,
     })
   }
-  function flash(msg: string, action?: NoteAction): void {
-    noteAction?.onExpire?.()
-    note = msg
-    noteAction = action ?? null
-    clearTimeout(noteTimer)
-    noteTimer = setTimeout(() => {
-      const expired = noteAction
-      note = null
-      noteAction = null
-      expired?.onExpire?.()
-    }, action?.ms ?? (action ? 6000 : 3500))
-  }
   // The first-time hint showing, if any (src/shared/hints.ts): it takes the
   // toast's place while no note is up, and stays until its Got it.
   const hint = $derived(currentHint())
-  function runNoteAction(which: 'main' | 'also' = 'main'): void {
-    const action = noteAction
-    clearTimeout(noteTimer)
-    note = null
-    noteAction = null
-    if (which === 'also') action?.also?.run()
-    else action?.run()
+  /** Takes the note down and runs one of its buttons: its action, unless told another (its `also`). */
+  function runNoteAction(run = noteAction?.run): void {
+    clearNote()
+    run?.()
   }
   /** Closes the note without taking its action. */
   function dismissNote(): void {
-    const action = noteAction
-    clearTimeout(noteTimer)
-    note = null
-    noteAction = null
-    action?.onExpire?.()
+    clearNote()?.onExpire?.()
   }
 
   let compiling = $state(false)
@@ -2185,7 +2182,7 @@
 
 <!-- The toast's text and buttons, on the welcome screen and in the editor. -->
 {#snippet noteBody()}
-  {note}{#if noteAction}<button onclick={() => runNoteAction()} title={noteAction.label === 'Undo' ? 'Undo (Ctrl+Z)' : undefined}>{noteAction.label}</button>{#if noteAction.also}<button onclick={() => runNoteAction('also')}>{noteAction.also.label}</button>{/if}{#if noteAction.closable}<button class="close" onclick={dismissNote} title="Dismiss" aria-label="Dismiss">×</button>{/if}{/if}
+  {note}{#if noteAction}<button onclick={() => runNoteAction()} title={noteAction.label === 'Undo' ? 'Undo (Ctrl+Z)' : undefined}>{noteAction.label}</button>{#if noteAction.also}<button onclick={() => runNoteAction(noteAction?.also?.run)}>{noteAction.also.label}</button>{/if}{#if noteAction.closable}<button class="close" onclick={dismissNote} title="Dismiss" aria-label="Dismiss">×</button>{/if}{/if}
 {/snippet}
 
 <div class="window">

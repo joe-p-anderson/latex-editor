@@ -28,8 +28,12 @@ class FakeUpdater extends EventEmitter implements Updater {
     else this.emit('update-available', { version: next.found })
     return null
   }
+  /** What quitAndInstall does: start the installer, or fail the way electron-updater does (an error event) or by throwing. */
+  install: 'ok' | 'error-event' | 'throw' = 'ok'
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void {
     this.installs.push([isSilent, isForceRunAfter])
+    if (this.install === 'error-event') this.emit('error', new Error("No update filepath provided, can't quit and install"))
+    if (this.install === 'throw') throw new Error('spawn EACCES')
   }
   /** The background download finishing. */
   downloaded(version: string): void {
@@ -40,11 +44,9 @@ class FakeUpdater extends EventEmitter implements Updater {
 /** A clock the test moves by hand. */
 class FakeClock implements Scheduler {
   now = 0
-  private timers: { at: number; every: number; fn: () => void }[] = []
-  every(ms: number, fn: () => void): () => void {
-    const t = { at: this.now + ms, every: ms, fn }
-    this.timers.push(t)
-    return () => (this.timers = this.timers.filter((x) => x !== t))
+  private readonly timers: { at: number; every: number; fn: () => void }[] = []
+  every(ms: number, fn: () => void): void {
+    this.timers.push({ at: this.now + ms, every: ms, fn })
   }
   advance(ms: number): void {
     const end = this.now + ms
@@ -61,7 +63,7 @@ class FakeClock implements Scheduler {
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
-function setup(opts: { packaged?: boolean; confirm?: boolean } = {}) {
+function setup(opts: { packaged?: boolean; confirm?: boolean; closeFails?: boolean } = {}) {
   const updater = new FakeUpdater()
   const clock = new FakeClock()
   const ready: { version: string; notesUrl: string }[] = []
@@ -73,7 +75,11 @@ function setup(opts: { packaged?: boolean; confirm?: boolean } = {}) {
     packaged: opts.packaged ?? true,
     onReady: (info) => ready.push(info),
     confirmClose: async () => (events.push('asked'), opts.confirm ?? true),
-    beforeInstall: async () => void events.push('vault closed'),
+    beforeInstall: async () => {
+      if (opts.closeFails) throw new Error('EBUSY')
+      events.push('vault closed')
+    },
+    installFailed: async () => void events.push('vault reopened'),
     log: (...args) => logged.push(args),
   })
   return { updater, clock, controller, ready, logged, events }
@@ -137,7 +143,7 @@ describe('UpdateController', () => {
     expect(controller.state).toBe('downloading')
   })
 
-  async function readyUpdate(opts: { confirm?: boolean } = {}) {
+  async function readyUpdate(opts: { confirm?: boolean; closeFails?: boolean } = {}) {
     const s = setup(opts)
     s.updater.next = { found: '0.2.1' }
     s.controller.start()
@@ -148,14 +154,30 @@ describe('UpdateController', () => {
 
   it('Restart asks the close flow first, closes the vault, then quits, installs and relaunches', async () => {
     const { updater, controller, events } = await readyUpdate({ confirm: true })
-    await controller.restart()
+    expect(await controller.restart()).toBe('installing')
     expect(events).toEqual(['asked', 'vault closed'])
     expect(updater.installs).toEqual([[true, true]])
   })
 
+  it.each(['error-event', 'throw'] as const)('Restart whose installer fails to start (%s) reopens the vault, logs and reports it, and stays ready', async (how) => {
+    const { updater, controller, events, logged } = await readyUpdate({ confirm: true })
+    updater.install = how
+    expect(await controller.restart()).toBe('failed')
+    expect(events).toEqual(['asked', 'vault closed', 'vault reopened'])
+    expect(logged.length).toBeGreaterThan(0)
+    expect(controller.state).toBe('ready')
+  })
+
+  it('Restart that cannot close the vault puts it back and does not install', async () => {
+    const { updater, controller, events } = await readyUpdate({ confirm: true, closeFails: true })
+    expect(await controller.restart()).toBe('failed')
+    expect(events).toEqual(['asked', 'vault reopened'])
+    expect(updater.installs).toEqual([])
+  })
+
   it('Restart cancelled by the close flow leaves the update ready to install on quit', async () => {
     const { updater, controller, events } = await readyUpdate({ confirm: false })
-    await controller.restart()
+    expect(await controller.restart()).toBe('cancelled')
     expect(events).toEqual(['asked'])
     expect(updater.installs).toEqual([])
     expect(controller.state).toBe('ready')

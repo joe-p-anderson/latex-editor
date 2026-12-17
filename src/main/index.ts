@@ -41,6 +41,8 @@ let win: BrowserWindow | null = null
 let vault: Vault | null = null
 // Set once the renderer has dealt with unsaved files, so the next close goes through.
 let closeConfirmed = false
+// Set once the vault has been closed for quitting, so before-quit doesn't close it again.
+let released = false
 const plugins = new PluginHost(() => win)
 // Copies of unsaved buffers, put back after the window reloads or crashes.
 let unsavedStore: UnsavedStore | null = null
@@ -432,6 +434,22 @@ ipcMain.handle('window:close', () => {
   closeConfirmed = true
   win?.close()
 })
+/**
+ * Restart to update, once the renderer has dealt with unsaved files: lets the
+ * window and app close without asking again, and closes the vault now, so
+ * deletes nobody undid go to the OS trash before the installer runs.
+ */
+async function closeForUpdate(): Promise<void> {
+  closeConfirmed = true
+  released = true
+  await closeVault()
+}
+/** The installer didn't start after closeForUpdate: closing asks again, and the vault opens again. */
+async function reopenAfterFailedUpdate(): Promise<void> {
+  closeConfirmed = false
+  released = false
+  if (vault) await openVault(vault.root).catch(() => (vault = null))
+}
 ipcMain.handle('appearance:get', () => appAppearance())
 ipcMain.handle('hints:dismissed', async () => (await loadSettings()).dismissedHints ?? [])
 ipcMain.handle('hints:dismiss', (_e, id: string) => dismissHint(id))
@@ -624,45 +642,36 @@ app.on('second-instance', () => {
 })
 
 // Automatic updates (src/main/updates.ts): only an installed copy checks.
+// Made on first use, so Help → Check for Updates… at launch already knows
+// whether this copy is installed.
 let updates: UpdateController | null = null
 // Restart asks the renderer to run its close flow; this settles with its answer.
-let answerRestart: ((ok: boolean) => void) | null = null
-ipcMain.handle('update:restart', () => updates?.restart())
-// Help → Check for Updates…; before the controller is up, as if running from source.
-ipcMain.handle('update:check', () => updates?.checkNow() ?? { kind: 'unpackaged' })
-ipcMain.handle('update:restart-answer', (_e, ok: boolean) => {
-  answerRestart?.(ok)
-  answerRestart = null
-})
-function startUpdates(): void {
-  updates = new UpdateController({
+let pendingRestartAnswer: ((ok: boolean) => void) | null = null
+function updateController(): UpdateController {
+  return (updates ??= new UpdateController({
     updater: electronUpdater.autoUpdater,
-    scheduler: {
-      every: (ms, fn) => {
-        const t = setInterval(fn, ms)
-        return () => clearInterval(t)
-      },
-    },
+    scheduler: { every: (ms, fn) => void setInterval(fn, ms) },
     packaged: app.isPackaged,
     onReady: (info) => win?.webContents.send('update:ready', info),
     // The same close flow as the window's close button: unsaved files first.
     confirmClose: () =>
       new Promise<boolean>((resolve) => {
         if (!win || win.webContents.isCrashed()) return resolve(true)
-        answerRestart?.(false)
-        answerRestart = resolve
+        pendingRestartAnswer?.(false)
+        pendingRestartAnswer = resolve
         win.webContents.send('update:restart-requested')
       }),
-    // Deletes nobody undid still go to the OS trash before the installer runs.
-    beforeInstall: async () => {
-      closeConfirmed = true
-      released = true
-      await closeVault()
-    },
+    beforeInstall: closeForUpdate,
+    installFailed: reopenAfterFailedUpdate,
     log: (...args) => console.warn(...args),
-  })
-  updates.start()
+  }))
 }
+ipcMain.handle('update:restart', () => updateController().restart())
+ipcMain.handle('update:check', () => updateController().checkNow())
+ipcMain.handle('update:restart-answer', (_e, ok: boolean) => {
+  pendingRestartAnswer?.(ok)
+  pendingRestartAnswer = null
+})
 
 app.whenReady().then(async () => {
   if (!primary) return
@@ -676,11 +685,10 @@ app.whenReady().then(async () => {
     updateIcon()
   })
   await createWindow()
-  startUpdates()
+  updateController().start()
 })
 app.on('window-all-closed', () => app.quit())
 // Deletes nobody undid go to the OS trash on the way out.
-let released = false
 app.on('before-quit', (e) => {
   if (released || !vault) return
   e.preventDefault()

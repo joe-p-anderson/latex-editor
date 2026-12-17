@@ -2,7 +2,7 @@
 // and every 4 hours, downloads in the background, and tells the renderer when
 // an update is ready. It takes the updater and a scheduler, so tests pass fakes
 // for electron-updater's autoUpdater and the clock.
-import type { UpdateCheck } from '../shared/api'
+import type { RestartOutcome, UpdateCheck } from '../shared/api'
 import { REPO, repoPage } from '../shared/repo'
 
 /** The parts of electron-updater's autoUpdater the controller uses. */
@@ -14,9 +14,9 @@ export interface Updater {
   on(event: string, listener: (...args: any[]) => void): unknown
 }
 
-/** Runs `fn` every `ms`; the returned function stops it. */
+/** Runs `fn` every `ms`, for as long as endleaf runs. */
 export interface Scheduler {
-  every(ms: number, fn: () => void): () => void
+  every(ms: number, fn: () => void): void
 }
 
 export interface UpdateControllerOptions {
@@ -29,6 +29,8 @@ export interface UpdateControllerOptions {
   confirmClose(): Promise<boolean>
   /** Closes the vault the normal way before the installer takes over. */
   beforeInstall(): Promise<void>
+  /** The installer didn't start: puts back what beforeInstall closed, so endleaf carries on. */
+  installFailed(): Promise<void>
   log(...args: unknown[]): void
 }
 
@@ -49,6 +51,9 @@ export class UpdateController {
   private current: UpdateState = 'idle'
   /** The version the last check or download named: the newest out, or the one coming. */
   private latest = ''
+  /** Set while Restart starts the installer: the error electron-updater reports instead of throwing. */
+  private installError: unknown = null
+  private installing = false
   /** The check under way, so a manual check can wait for it. */
   private inFlight: Promise<'checked' | 'failed'> | null = null
 
@@ -70,6 +75,11 @@ export class UpdateController {
     })
     // Offline, GitHub down, a broken download: logged, and the next check tries again.
     updater.on('error', (err: unknown) => {
+      // While Restart starts the installer, an error means it didn't start; restart() logs it.
+      if (this.installing) {
+        this.installError ??= err ?? new Error("The installer didn't start")
+        return
+      }
       if (this.current !== 'ready') this.current = 'idle'
       opts.log('Update check failed:', err)
     })
@@ -91,12 +101,29 @@ export class UpdateController {
    * The toast's Restart: runs the close flow, and if the student lets the
    * window close, closes the vault and installs silently, relaunching endleaf
    * after. Cancelled, nothing changes: the update still installs on quit.
+   * If the vault won't close or the installer won't start, the vault is put
+   * back and endleaf carries on, with the update still ready.
    */
-  async restart(): Promise<void> {
-    if (this.current !== 'ready') return
-    if (!(await this.opts.confirmClose())) return
-    await this.opts.beforeInstall()
-    this.opts.updater.quitAndInstall(true, true)
+  async restart(): Promise<RestartOutcome> {
+    if (this.current !== 'ready') return 'not-ready'
+    if (!(await this.opts.confirmClose())) return 'cancelled'
+    try {
+      await this.opts.beforeInstall()
+      // electron-updater reports a failure to start the installer as an error event, not a throw.
+      this.installing = true
+      this.installError = null
+      try {
+        this.opts.updater.quitAndInstall(true, true)
+      } finally {
+        this.installing = false
+      }
+      if (this.installError) throw this.installError
+      return 'installing'
+    } catch (err) {
+      this.opts.log('Restart to update failed:', err)
+      await this.opts.installFailed()
+      return 'failed'
+    }
   }
 
   /**
@@ -130,8 +157,9 @@ export class UpdateController {
   async checkNow(): Promise<UpdateCheck> {
     if (!this.opts.packaged) return { kind: 'unpackaged' }
     this.configure()
-    const result = this.inFlight ? await this.inFlight : this.current === 'idle' ? await this.check() : 'checked'
-    if (result === 'failed') return { kind: 'failed' }
+    // With a download running or an update ready there is nothing to check: report it as it stands.
+    const checked = this.inFlight ?? (this.current === 'idle' ? this.check() : null)
+    if ((await checked) === 'failed') return { kind: 'failed' }
     switch (this.current) {
       case 'downloading':
       case 'checking':
