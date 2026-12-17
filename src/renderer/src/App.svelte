@@ -101,7 +101,8 @@
   // A short-lived message in the header (e.g. why a jump went nowhere),
   // perhaps with an action such as Undo, which Ctrl+Z also runs while it shows.
   let note = $state<string | null>(null)
-  type NoteAction = { label: string; run: () => void; onExpire?: () => void }
+  // `also` is a second button; `closable` adds a × to dismiss the note; `ms` overrides how long it shows.
+  type NoteAction = { label: string; run: () => void; onExpire?: () => void; also?: { label: string; run: () => void }; closable?: boolean; ms?: number }
   let noteAction = $state<NoteAction | null>(null)
   let noteTimer: ReturnType<typeof setTimeout> | undefined
   /** `onExpire` runs when the message goes away without its action being taken (timed out, or replaced). */
@@ -115,17 +116,26 @@
       note = null
       noteAction = null
       expired?.onExpire?.()
-    }, action ? 6000 : 3500)
+    }, action?.ms ?? (action ? 6000 : 3500))
   }
   // The first-time hint showing, if any (src/shared/hints.ts): it takes the
   // toast's place while no note is up, and stays until its Got it.
   const hint = $derived(currentHint())
-  function runNoteAction(): void {
+  function runNoteAction(which: 'main' | 'also' = 'main'): void {
     const action = noteAction
     clearTimeout(noteTimer)
     note = null
     noteAction = null
-    action?.run()
+    if (which === 'also') action?.also?.run()
+    else action?.run()
+  }
+  /** Closes the note without taking its action. */
+  function dismissNote(): void {
+    const action = noteAction
+    clearTimeout(noteTimer)
+    note = null
+    noteAction = null
+    action?.onExpire?.()
   }
 
   let compiling = $state(false)
@@ -1072,6 +1082,18 @@
     const offClose = window.api.onCloseRequested(async () => {
       if (await settleUnsaved('closing')) window.api.closeWindow()
     })
+    // Restart to update runs the same close flow; the main process installs if it may close.
+    const offRestart = window.api.onRestartRequested(() => settleUnsaved('closing'))
+    // A downloaded update installs on quit anyway; the toast offers to restart now.
+    const offUpdate = window.api.onUpdateReady(({ version, notesUrl }) =>
+      flash(`endleaf ${version} is ready.`, {
+        label: 'Restart',
+        run: () => void window.api.restartToUpdate(),
+        also: { label: "What's new", run: () => void window.api.openExternal(notesUrl) },
+        closable: true,
+        ms: 15000,
+      }),
+    )
     const offVault = window.api.onVaultChanged((v) => (vault = v))
     const offPlugins = window.api.onPluginsChanged((states) => plugins.apply(states))
     // Menu items send a command id (or the spelling checkbox's state).
@@ -1080,7 +1102,7 @@
       else commands.run(name, commandContext())
     })
     window.api.setSpellcheckMenu(spellOn)
-    return () => (offTree(), offVault(), offClose(), offAppMenu(), offPlugins(), clearInterval(keeping))
+    return () => (offTree(), offVault(), offClose(), offRestart(), offUpdate(), offAppMenu(), offPlugins(), clearInterval(keeping))
   })
 
   /** The welcome screen's "Open a folder…". */
@@ -2150,6 +2172,11 @@
   }}
 />
 
+<!-- The toast's text and buttons, on the welcome screen and in the editor. -->
+{#snippet noteBody()}
+  {note}{#if noteAction}<button onclick={() => runNoteAction()} title={noteAction.label === 'Undo' ? 'Undo (Ctrl+Z)' : undefined}>{noteAction.label}</button>{#if noteAction.also}<button onclick={() => runNoteAction('also')}>{noteAction.also.label}</button>{/if}{#if noteAction.closable}<button class="close" onclick={dismissNote} title="Dismiss" aria-label="Dismiss">×</button>{/if}{/if}
+{/snippet}
+
 <div class="window">
   <TitleBar
     {logo}
@@ -2179,7 +2206,7 @@
       onnew={newVault}
       ontry={openGettingStarted}
     />
-    {#if note}<div class="note welcome-note">{note}</div>{/if}
+    {#if note}<div class="note welcome-note" class:acts={!!noteAction}>{@render noteBody()}</div>{/if}
   {:else}
     <div class="work" bind:this={work} style:grid-template-columns="52px {sideOpen ? `${sideWidth}px 0` : '0 0'} minmax(0, 1fr)">
       <ActivityBar {views} {tools} current={view} open={sideOpen} {swatch} {logo} onselect={showView} onswatch={() => openAppearance('palette')} />
@@ -2394,9 +2421,7 @@
               />
             {/if}
             {#if note}
-              <div class="note" class:acts={!!noteAction}>
-                {note}{#if noteAction}<button onclick={runNoteAction} title={noteAction.label === 'Undo' ? 'Undo (Ctrl+Z)' : undefined}>{noteAction.label}</button>{/if}
-              </div>
+              <div class="note" class:acts={!!noteAction}>{@render noteBody()}</div>
             {:else if hint}
               <!-- A first-time hint waits in the toast's place until closed; a passing note shows over it. -->
               <div class="note acts hint" role="status">
@@ -2870,6 +2895,10 @@
     padding: 1px 10px;
     font-weight: 600;
     flex-shrink: 0;
+  }
+  .note .close {
+    padding: 1px 6px;
+    font-weight: normal;
   }
   .note.hint {
     width: max-content;

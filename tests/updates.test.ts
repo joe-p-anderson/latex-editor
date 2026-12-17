@@ -3,7 +3,7 @@
 // install only once the close flow has dealt with unsaved files.
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import { UpdateController, type Scheduler, type Updater } from '../src/main/updates'
+import { isReleasePage, UpdateController, type Scheduler, type Updater } from '../src/main/updates'
 
 const HOUR = 60 * 60 * 1000
 
@@ -185,5 +185,16 @@ describe('UpdateController', () => {
     await flush()
     expect(updater.checks).toBe(0)
     expect(controller.state).toBe('idle')
+  })
+})
+
+describe('isReleasePage', () => {
+  it("allows the repo's release pages and nothing else", () => {
+    expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1')).toBe(true)
+    expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.3.0-beta.1')).toBe(true)
+    expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases')).toBe(false)
+    expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1/../../../settings')).toBe(false)
+    expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1?x=1')).toBe(false)
+    expect(isReleasePage('https://github.com/someone-else/latex-editor/releases/tag/v0.2.1')).toBe(false)
   })
 })

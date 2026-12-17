@@ -33,6 +33,8 @@ export interface UpdateControllerOptions {
 /** The repo's releases; the update toast's What's new opens one, and only these pages may open. */
 export const RELEASES = 'https://github.com/joe-p-anderson/latex-editor/releases'
 export const releaseNotesUrl = (version: string): string => `${RELEASES}/tag/v${version}`
+/** One of the repo's release pages (…/releases/tag/v<version>), and nothing else under it. */
+export const isReleasePage = (url: string): boolean => /^v[\w.-]+$/.test(url.startsWith(`${RELEASES}/tag/`) ? url.slice(`${RELEASES}/tag/`.length) : '')
 
 export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
 

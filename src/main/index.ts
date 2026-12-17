@@ -26,6 +26,8 @@ import * as fileops from './fileops'
 import { listStarters, startersFolder, useBuiltInStarters, writeStarter } from './starters'
 import { PluginHost } from './plugins'
 import { menuTemplate } from './menu'
+import electronUpdater from 'electron-updater'
+import { isReleasePage, UpdateController } from './updates'
 import type { MenuBarMenu } from '../shared/menu'
 import { ISSUES, TEX_DOWNLOADS, type AboutInfo } from '../shared/about'
 import type { SettingValues } from '../shared/plugin'
@@ -376,13 +378,14 @@ ipcMain.handle('images:list', async () => (await requireVault().files()).filter(
 ipcMain.handle('images:import', (_e, source: string) => importImage(requireVault(), source))
 ipcMain.handle('images:save', (_e, name: string, bytes: Uint8Array) => saveImage(requireVault(), name, bytes))
 ipcMain.handle('templates:move', (_e, rel: string) => moveToGlobalTemplates(rel))
-// Credit links (e.g. Detexify's), the no-TeX card's downloads and Help → Report an Issue open in the browser; only these sites.
+// Credit links (e.g. Detexify's), the no-TeX card's downloads, Help → Report an Issue and the update toast's What's new open in the browser; only these sites.
 ipcMain.handle('open-external', (_e, url: string) => {
   const allowed =
     /^https:\/\/(detexify\.kirelabs\.org|github\.com\/kirel\/detexify)/.test(url) ||
     Object.values(TEX_DOWNLOADS).some((u) => url.startsWith(u)) ||
     url === ISSUES ||
-    url.startsWith(`${ISSUES}?`)
+    url.startsWith(`${ISSUES}?`) ||
+    isReleasePage(url)
   if (allowed) shell.openExternal(url)
 })
 // Which TeX builds use (null without one): the renderer asks at launch and on Check again.
@@ -621,6 +624,45 @@ app.on('second-instance', () => {
   win.focus()
 })
 
+// Automatic updates (src/main/updates.ts): only an installed copy checks.
+let updates: UpdateController | null = null
+// Restart asks the renderer to run its close flow; this settles with its answer.
+let answerRestart: ((ok: boolean) => void) | null = null
+ipcMain.handle('update:restart', () => updates?.restart())
+ipcMain.handle('update:restart-answer', (_e, ok: boolean) => {
+  answerRestart?.(ok)
+  answerRestart = null
+})
+function startUpdates(): void {
+  updates = new UpdateController({
+    updater: electronUpdater.autoUpdater,
+    scheduler: {
+      every: (ms, fn) => {
+        const t = setInterval(fn, ms)
+        return () => clearInterval(t)
+      },
+    },
+    packaged: app.isPackaged,
+    onReady: (info) => win?.webContents.send('update:ready', info),
+    // The same close flow as the window's close button: unsaved files first.
+    confirmClose: () =>
+      new Promise<boolean>((resolve) => {
+        if (!win || win.webContents.isCrashed()) return resolve(true)
+        answerRestart?.(false)
+        answerRestart = resolve
+        win.webContents.send('update:restart-requested')
+      }),
+    // Deletes nobody undid still go to the OS trash before the installer runs.
+    beforeInstall: async () => {
+      closeConfirmed = true
+      released = true
+      await closeVault()
+    },
+    log: (...args) => console.warn(...args),
+  })
+  updates.start()
+}
+
 app.whenReady().then(async () => {
   if (!primary) return
   await migrateSettings()
@@ -633,6 +675,7 @@ app.whenReady().then(async () => {
     updateIcon()
   })
   await createWindow()
+  startUpdates()
 })
 app.on('window-all-closed', () => app.quit())
 // Deletes nobody undid go to the OS trash on the way out.

@@ -333,6 +333,12 @@ export interface Api {
   closeWindow(): Promise<void>
   /** The user asked to close the window; the renderer decides, then calls closeWindow. */
   onCloseRequested(cb: () => void): () => void
+  /** The update toast's Restart: once the close flow lets the window close, installs the ready update and relaunches. */
+  restartToUpdate(): Promise<void>
+  /** An update has downloaded and installs on quit: its version, and its release page on GitHub. */
+  onUpdateReady(cb: (info: UpdateReady) => void): () => void
+  /** Restart to update wants the window closed: `cb` runs the close flow and resolves whether it may. */
+  onRestartRequested(cb: () => Promise<boolean>): () => void
   onTreeChanged(cb: (tree: TreeNode[]) => void): () => void
   /** The first-time hints dismissed so far, from settings.json. */
   dismissedHints(): Promise<string[]>
@@ -379,4 +385,11 @@ export interface Api {
   onPluginsChanged(cb: (states: PluginState[]) => void): () => void
   /** A plugin's main half sent its renderer half an event (ctx.emit). */
   onPluginEvent(cb: (id: string, event: string, data: unknown) => void): () => void
+}
+
+/** A downloaded update, ready to install. */
+export interface UpdateReady {
+  version: string
+  /** The release's page, …/releases/tag/v<version>. */
+  notesUrl: string
 }

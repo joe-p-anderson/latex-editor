@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Api, TouchpadEvent, TreeNode, VaultInfo } from '../shared/api'
+import type { Api, TouchpadEvent, TreeNode, UpdateReady, VaultInfo } from '../shared/api'
 import type { PluginState } from '../shared/plugin'
 
 // The renderer's only door to the filesystem and compiler. Everything goes
@@ -82,6 +82,17 @@ const api: Api = {
     const listener = () => cb()
     ipcRenderer.on('window:close-requested', listener)
     return () => ipcRenderer.removeListener('window:close-requested', listener)
+  },
+  restartToUpdate: () => ipcRenderer.invoke('update:restart'),
+  onUpdateReady: (cb) => {
+    const listener = (_e: unknown, info: UpdateReady) => cb(info)
+    ipcRenderer.on('update:ready', listener)
+    return () => ipcRenderer.removeListener('update:ready', listener)
+  },
+  onRestartRequested: (cb) => {
+    const listener = () => void cb().then((ok) => ipcRenderer.invoke('update:restart-answer', ok), () => ipcRenderer.invoke('update:restart-answer', false))
+    ipcRenderer.on('update:restart-requested', listener)
+    return () => ipcRenderer.removeListener('update:restart-requested', listener)
   },
   onTreeChanged: (cb) => {
     const listener = (_e: unknown, tree: TreeNode[]) => cb(tree)
