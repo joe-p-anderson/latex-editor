@@ -1,6 +1,6 @@
 # Installer, auto-update and issue reporting
 
-Status: ready-for-agent
+Status: resolved (05 is ready-for-human)
 
 ## Problem Statement
 

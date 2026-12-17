@@ -6,7 +6,7 @@ Spec: [../spec.md](../spec.md) (Packaging, Release pipeline, Docs).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] electron-builder publishes to GitHub (`joe-p-anderson/latex-editor`), so a build writes `latest.yml` and a blockmap beside the installer.
 - [ ] The portable target is removed. The per-user NSIS installer (x64) is the only Windows target. No code signing.
@@ -23,3 +23,7 @@ Spec: [../spec.md](../spec.md) (Packaging, Release pipeline, Docs).
   2. download the installer from `https://github.com/joe-p-anderson/latex-editor/releases/latest`;
   3. on the SmartScreen warning, click **More info → Run anyway**.
 - [ ] Checked by pushing a throwaway tag on a branch, or by reading the workflow carefully, that a mismatched tag fails before building. Delete any test draft release afterwards.
+
+## Comments
+
+Resolved on the `deploy` branch in fc6c930, 882bd25, cac4dff. Real-updater and release behaviour is left to ticket 05.

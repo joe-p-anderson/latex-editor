@@ -6,7 +6,7 @@ Spec: [../spec.md](../spec.md) (Update controller, Renderer, Help commands).
 
 **Blocked by:** 03 (Automatic updates with the Restart toast)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The update controller has a manual check that resolves to up-to-date, downloading or failed. Unlike automatic checks, a failed manual check is reported.
 - [ ] A manual check while a download is already running, or an update is already ready, reports that state instead of starting a second check.
@@ -16,3 +16,7 @@ Spec: [../spec.md](../spec.md) (Update controller, Renderer, Help commands).
 - [ ] Unit tests cover:
   - the controller: manual up to date, manual update found, manual failure reported, and manual check while ready;
   - the core commands: the command's place in Help and its action.
+
+## Comments
+
+Resolved on the `deploy` branch in 1f9e361, 0fb41d6, a6f6c2f. Real-updater and release behaviour is left to ticket 05.

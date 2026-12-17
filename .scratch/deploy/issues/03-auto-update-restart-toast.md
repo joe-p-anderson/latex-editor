@@ -6,7 +6,7 @@ Spec: [../spec.md](../spec.md) (Update controller, Renderer).
 
 **Blocked by:** None (can start immediately; tested with a fake updater)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `electron-updater` is added to package.json `dependencies`, because it runs in the main process.
 - [ ] A new main-process **update controller** owns the update flow:
@@ -26,3 +26,7 @@ Spec: [../spec.md](../spec.md) (Update controller, Renderer).
   - Restart cancelled, which leaves the update ready with install-on-quit still on;
   - a failed automatic check staying silent;
   - an unpackaged app never checking.
+
+## Comments
+
+Resolved on the `deploy` branch in ad13ab2, 92513d3, a6f6c2f. Real-updater and release behaviour is left to ticket 05.

@@ -6,7 +6,7 @@ Spec: [../spec.md](../spec.md) (Help commands, Report links, GitHub issue forms)
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The repo has two GitHub issue forms:
   - Bug report (label `bug`): what happened, what you expected, steps to reproduce (all required), optional attachments, and `version` and `os` fields;
@@ -26,3 +26,7 @@ Spec: [../spec.md](../spec.md) (Help commands, Report links, GitHub issue forms)
   - the core commands tests check the three items' order and actions.
 
   Existing tests that used `issueUrl` and `help.reportIssue` are updated.
+
+## Comments
+
+Resolved on the `deploy` branch in 7258e3c, cf250a1, 0fddcbf. Real-updater and release behaviour is left to ticket 05.
