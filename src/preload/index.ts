@@ -83,6 +83,7 @@ const api: Api = {
     ipcRenderer.on('window:close-requested', listener)
     return () => ipcRenderer.removeListener('window:close-requested', listener)
   },
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
   restartToUpdate: () => ipcRenderer.invoke('update:restart'),
   onUpdateReady: (cb) => {
     const listener = (_e: unknown, info: UpdateReady) => cb(info)

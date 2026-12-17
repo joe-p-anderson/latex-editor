@@ -2,6 +2,7 @@
 // and every 4 hours, downloads in the background, and tells the renderer when
 // an update is ready. It takes the updater and a scheduler, so tests pass fakes
 // for electron-updater's autoUpdater and the clock.
+import type { UpdateCheck } from '../shared/api'
 
 /** The parts of electron-updater's autoUpdater the controller uses. */
 export interface Updater {
@@ -42,14 +43,25 @@ export type UpdateState = 'idle' | 'checking' | 'downloading' | 'ready'
 
 export class UpdateController {
   private current: UpdateState = 'idle'
+  /** The version the last check or download named: the newest out, or the one coming. */
+  private latest = ''
+  /** The check under way, so a manual check can wait for it. */
+  private inFlight: Promise<'checked' | 'failed'> | null = null
 
   constructor(private readonly opts: UpdateControllerOptions) {
     const { updater } = opts
     updater.on('checking-for-update', () => (this.current = 'checking'))
-    updater.on('update-not-available', () => (this.current = 'idle'))
-    updater.on('update-available', () => (this.current = 'downloading'))
+    updater.on('update-not-available', (info?: { version?: string }) => {
+      this.current = 'idle'
+      if (info?.version) this.latest = info.version
+    })
+    updater.on('update-available', (info?: { version?: string }) => {
+      this.current = 'downloading'
+      if (info?.version) this.latest = info.version
+    })
     updater.on('update-downloaded', (info: { version: string }) => {
       this.current = 'ready'
+      this.latest = info.version
       opts.onReady({ version: info.version, notesUrl: releaseNotesUrl(info.version) })
     })
     // Offline, GitHub down, a broken download: logged, and the next check tries again.
@@ -66,9 +78,7 @@ export class UpdateController {
   /** Checks now and every 4 hours; does nothing when running from source. */
   start(): void {
     if (!this.opts.packaged) return
-    this.opts.updater.autoDownload = true
-    // An update that is ready installs whenever endleaf quits, Restart or not.
-    this.opts.updater.autoInstallOnAppQuit = true
+    this.configure()
     void this.check()
     this.opts.scheduler.every(CHECK_EVERY_MS, () => void this.check())
   }
@@ -93,12 +103,45 @@ export class UpdateController {
    */
   async check(): Promise<'checked' | 'busy' | 'failed'> {
     if (this.current !== 'idle') return 'busy'
+    const run = this.opts.updater.checkForUpdates().then(
+      () => 'checked' as const,
+      () => {
+        this.current = 'idle'
+        return 'failed' as const
+      },
+    )
+    this.inFlight = run
     try {
-      await this.opts.updater.checkForUpdates()
-      return 'checked'
-    } catch {
-      this.current = 'idle'
-      return 'failed'
+      return await run
+    } finally {
+      if (this.inFlight === run) this.inFlight = null
     }
+  }
+
+  /**
+   * Help → Check for Updates…: checks now and says what it found. A check
+   * already under way is waited for; a download running or an update ready is
+   * reported as it stands. Unlike the automatic checks, a failure is reported.
+   */
+  async checkNow(): Promise<UpdateCheck> {
+    if (!this.opts.packaged) return { kind: 'unpackaged' }
+    this.configure()
+    const result = this.inFlight ? await this.inFlight : this.current === 'idle' ? await this.check() : 'checked'
+    if (result === 'failed') return { kind: 'failed' }
+    switch (this.current) {
+      case 'downloading':
+      case 'checking':
+        return { kind: 'downloading', version: this.latest }
+      case 'ready':
+        return { kind: 'ready', version: this.latest }
+      default:
+        return { kind: 'up-to-date', version: this.latest }
+    }
+  }
+
+  private configure(): void {
+    this.opts.updater.autoDownload = true
+    // An update that is ready installs whenever endleaf quits, Restart or not.
+    this.opts.updater.autoInstallOnAppQuit = true
   }
 }

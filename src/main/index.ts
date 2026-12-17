@@ -628,6 +628,8 @@ let updates: UpdateController | null = null
 // Restart asks the renderer to run its close flow; this settles with its answer.
 let answerRestart: ((ok: boolean) => void) | null = null
 ipcMain.handle('update:restart', () => updates?.restart())
+// Help → Check for Updates…; before the controller is up, as if running from source.
+ipcMain.handle('update:check', () => updates?.checkNow() ?? { kind: 'unpackaged' })
 ipcMain.handle('update:restart-answer', (_e, ok: boolean) => {
   answerRestart?.(ok)
   answerRestart = null

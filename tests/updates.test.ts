@@ -188,6 +188,73 @@ describe('UpdateController', () => {
   })
 })
 
+describe('UpdateController.checkNow (Help → Check for Updates…)', () => {
+  it('reports up to date, with the version, when nothing newer is out', async () => {
+    const { updater, controller } = setup()
+    expect(await controller.checkNow()).toEqual({ kind: 'up-to-date', version: '0.2.0' })
+    expect(updater.checks).toBe(1)
+    expect(controller.state).toBe('idle')
+  })
+
+  it('reports the version it is downloading when it finds an update, then tells the renderer when ready', async () => {
+    const { updater, controller, ready } = setup()
+    updater.next = { found: '0.2.1' }
+    expect(await controller.checkNow()).toEqual({ kind: 'downloading', version: '0.2.1' })
+    expect(updater.autoDownload).toBe(true)
+    updater.downloaded('0.2.1')
+    expect(ready.map((r) => r.version)).toEqual(['0.2.1'])
+  })
+
+  it('reports a failure, unlike an automatic check', async () => {
+    const { updater, controller } = setup()
+    updater.next = 'fail'
+    expect(await controller.checkNow()).toEqual({ kind: 'failed' })
+    expect(controller.state).toBe('idle')
+  })
+
+  it('reports a download already running instead of checking again', async () => {
+    const { updater, controller } = setup()
+    updater.next = { found: '0.2.1' }
+    controller.start()
+    await flush()
+    expect(await controller.checkNow()).toEqual({ kind: 'downloading', version: '0.2.1' })
+    expect(updater.checks).toBe(1)
+  })
+
+  it('reports an update already ready instead of checking again', async () => {
+    const { updater, controller } = setup()
+    updater.next = { found: '0.2.1' }
+    controller.start()
+    await flush()
+    updater.downloaded('0.2.1')
+    expect(await controller.checkNow()).toEqual({ kind: 'ready', version: '0.2.1' })
+    expect(updater.checks).toBe(1)
+  })
+
+  it('waits for an automatic check under way and reports what it found', async () => {
+    const { updater, controller } = setup()
+    let finish!: () => void
+    updater.checkForUpdates = async () => {
+      updater.checks++
+      updater.emit('checking-for-update')
+      await new Promise<void>((r) => (finish = r))
+      updater.emit('update-not-available', { version: '0.2.0' })
+      return null
+    }
+    controller.start()
+    const manual = controller.checkNow()
+    finish()
+    expect(await manual).toEqual({ kind: 'up-to-date', version: '0.2.0' })
+    expect(updater.checks).toBe(1)
+  })
+
+  it('says updates are only checked in the installed app when running from source', async () => {
+    const { updater, controller } = setup({ packaged: false })
+    expect(await controller.checkNow()).toEqual({ kind: 'unpackaged' })
+    expect(updater.checks).toBe(0)
+  })
+})
+
 describe('isReleasePage', () => {
   it("allows the repo's release pages and nothing else", () => {
     expect(isReleasePage('https://github.com/joe-p-anderson/latex-editor/releases/tag/v0.2.1')).toBe(true)

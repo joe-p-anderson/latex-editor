@@ -333,6 +333,8 @@ export interface Api {
   closeWindow(): Promise<void>
   /** The user asked to close the window; the renderer decides, then calls closeWindow. */
   onCloseRequested(cb: () => void): () => void
+  /** Help → Check for Updates…: checks GitHub Releases now and says what it found. */
+  checkForUpdates(): Promise<UpdateCheck>
   /** The update toast's Restart: once the close flow lets the window close, installs the ready update and relaunches. */
   restartToUpdate(): Promise<void>
   /** An update has downloaded and installs on quit: its version, and its release page on GitHub. */
@@ -386,6 +388,18 @@ export interface Api {
   /** A plugin's main half sent its renderer half an event (ctx.emit). */
   onPluginEvent(cb: (id: string, event: string, data: unknown) => void): () => void
 }
+
+/**
+ * What Help → Check for Updates… found: endleaf is current, an update is
+ * downloading (the ready toast follows) or already ready, the check failed, or
+ * this copy runs from source and never updates.
+ */
+export type UpdateCheck =
+  | { kind: 'up-to-date'; version: string }
+  | { kind: 'downloading'; version: string }
+  | { kind: 'ready'; version: string }
+  | { kind: 'failed' }
+  | { kind: 'unpackaged' }
 
 /** A downloaded update, ready to install. */
 export interface UpdateReady {
