@@ -1,5 +1,5 @@
-// Help → About endleaf and Report an Issue: what the main process tells the
-// renderer about the app, and the issue link built from it.
+// Help → About endleaf and the report items: what the main process tells the
+// renderer about the app, and the report links built from it.
 
 export interface AboutInfo {
   version: string
@@ -16,8 +16,33 @@ export const ISSUES = 'https://github.com/joe-p-anderson/latex-editor/issues/new
 /** Where to get a TeX distribution: the no-TeX card links here, and the main process lets these open. */
 export const TEX_DOWNLOADS = { miktex: 'https://miktex.org/download', texLive: 'https://tug.org/texlive/' } as const
 
-/** A new issue with the version and OS in its body, for the reporter to describe the problem above. No personal data. */
-export function issueUrl(info: Pick<AboutInfo, 'version' | 'os'>): string {
-  const body = `**What happened, and what did you expect?**\n\n\n**Steps to reproduce**\n\n\n---\nendleaf ${info.version} on ${info.os}\n`
-  return `${ISSUES}?${new URLSearchParams({ body })}`
+type Prefill = Pick<AboutInfo, 'version' | 'os'>
+
+/** The GitHub issue forms (in .github/ISSUE_TEMPLATE) and the field ids the app fills in. */
+export const ISSUE_FORMS = {
+  bug: { template: 'bug_report.yml', fields: ['version', 'os'] },
+  feature: { template: 'feature_request.yml', fields: ['version'] },
+} as const satisfies Record<string, { template: string; fields: readonly (keyof Prefill)[] }>
+
+/** A form's link with its fields filled in from `info`; no other data about the machine or the student. */
+function formUrl(form: (typeof ISSUE_FORMS)[keyof typeof ISSUE_FORMS], info: Prefill): string {
+  const params = new URLSearchParams({ template: form.template })
+  for (const f of form.fields) params.set(f, info[f])
+  return `${ISSUES}?${params}`
+}
+
+/** Help → Report a Bug…: the bug-report form, with the version and OS filled in. */
+export const bugReportUrl = (info: Prefill): string => formUrl(ISSUE_FORMS.bug, info)
+
+/** Help → Request a Feature…: the feature-request form, with the version filled in. */
+export const featureRequestUrl = (info: Prefill): string => formUrl(ISSUE_FORMS.feature, info)
+
+/**
+ * Help → Email a Report…: a new email with the bug form's headings, the
+ * version and the OS. No recipient: no address is built into the app, so the
+ * student fills it in. Encoded with %20, not +, which mail apps show as is.
+ */
+export function emailReportUrl(info: Prefill): string {
+  const body = `What happened, and what did you expect?\n\n\nSteps to reproduce\n\n\n---\nendleaf ${info.version} on ${info.os}\n`
+  return `mailto:?subject=${encodeURIComponent('endleaf bug report')}&body=${encodeURIComponent(body)}`
 }

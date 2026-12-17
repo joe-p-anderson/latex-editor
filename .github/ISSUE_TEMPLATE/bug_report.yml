@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in endleaf doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > Issues are public. Don't include grades, names, or unsubmitted work you don't want others to see. No GitHub account? Use Help → Email a Report… in endleaf.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Attachments (optional)
+      description: Drag in a `.tex` file, the build log or a screenshot that shows the problem.
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: endleaf version
+      description: Filled in by Help → Report a Bug…
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Filled in by Help → Report a Bug…
