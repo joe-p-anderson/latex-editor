@@ -337,7 +337,8 @@ function build(state: EditorState, model: LiveModel | null, hooks: LiveHooks): D
         break
       }
       case 'format': {
-        // An empty one (Ctrl+B with nothing to wrap) stays as source: a mark can't be empty, and hiding it would leave nothing to see.
+        // An empty one (Ctrl+B with nothing to wrap) stays as source: a
+        // mark can't be empty, and hiding it would leave nothing to see.
         if (n.openTo === n.closeFrom) break
         out.push(Decoration.mark({ class: `cm-live-${n.cmd}` }).range(n.openTo, n.closeFrom))
         if (touches(n.from, n.to)) break

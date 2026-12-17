@@ -11,6 +11,6 @@
     "types": ["svelte", "vite/client"],
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
-  "include": ["src/renderer/**/*", "src/shared/**/*", "src/plugins/**/*", "src/preload/*.d.ts", "tests/live.test.ts"],
+  "include": ["src/renderer/**/*", "src/shared/**/*", "src/plugins/**/*", "src/preload/*.d.ts", "tests/**/*.dom.test.ts"],
   "exclude": ["src/plugins/main.ts", "src/plugins/*/main.ts", "src/plugins/*/main/**"]
 }

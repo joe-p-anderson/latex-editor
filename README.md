@@ -42,7 +42,7 @@ If the build fails with `EPERM: operation not permitted, rename …\electron-bui
 npm test
 ```
 
-Unit tests. These cover the log parser, the source scanners, and the error diagnosis for every broken document in `fixtures/errors`. Each one declares its expected result in a `% expect:` line. They run against committed logs, so no TeX is needed.
+Unit tests. These cover the log parser, the source scanners, and the error diagnosis for every broken document in `fixtures/errors`. Each one declares its expected result in a `% expect:` line. They run against committed logs, so no TeX is needed. A test that imports renderer code using the DOM (the live view, for instance) is named `*.dom.test.ts`, so `npm run check` typechecks it with the renderer's config instead of the node one.
 
 ```bash
 npm run test:e2e
