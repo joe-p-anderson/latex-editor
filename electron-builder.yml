@@ -1,5 +1,5 @@
-# Packages the app for Windows: `npm run dist` writes the installer and a
-# portable exe to dist/. electron-vite has already built everything into out/;
+# Packages the app for Windows: `npm run dist` writes the installer to dist/,
+# with latest.yml and a blockmap for updates. electron-vite has already built everything into out/;
 # the renderer is fully bundled, so only the main process's own dependencies
 # (package.json "dependencies") ship in node_modules.
 appId: com.endleaf.app
@@ -23,13 +23,19 @@ win:
   target:
     - target: nsis
       arch: x64
-    - target: portable
-      arch: x64
+# Releases go to this repo's GitHub Releases, where installed copies look for
+# updates (latest.yml). The release workflow (.github/workflows/release.yml)
+# uploads to a draft; publishing it on GitHub makes it visible to them. Only
+# the NSIS installer can update itself, which is why there's no portable build.
+# Builds aren't code-signed.
+publish:
+  provider: github
+  owner: joe-p-anderson
+  repo: latex-editor
+  releaseType: draft
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   artifactName: endleaf-setup-${version}.exe
   shortcutName: endleaf
-portable:
-  artifactName: endleaf-portable-${version}.exe

@@ -21,20 +21,41 @@ Pass `-- --vault=<folder>` to open a vault directly. For example, `npm run dev -
 npm run dist
 ```
 
-This builds the app and packages it with electron-builder (configured in `electron-builder.yml`). It writes two files to `dist/`:
+This builds the app and packages it with electron-builder (configured in `electron-builder.yml`). It writes `endleaf-setup-<version>.exe` to `dist/`: an installer that installs per user (no admin rights needed) and adds Start menu and desktop shortcuts. Beside it are `endleaf-setup-<version>.exe.blockmap` and `latest.yml`, which installed copies use to find and download updates. `npm run dist` doesn't upload anything.
 
-- `endleaf-setup-<version>.exe`: an installer. It installs per user (no admin rights needed) and adds Start menu and desktop shortcuts.
-- `endleaf-portable-<version>.exe`: a single exe that runs without installing.
-
-`dist/win-unpacked/endleaf.exe` is the unpacked app, which is handy for a quick test. Bump `version` in `package.json` before building a release, since it names the files.
+`dist/win-unpacked/endleaf.exe` is the unpacked app, which is handy for a quick test.
 
 Users need MiKTeX installed. If the app can't find `pdflatex` (on PATH or in MiKTeX's usual install folders), it shows a dialog on startup with a link to miktex.org.
 
 Only `dependencies` in `package.json` ship with the app, because they're what the main process loads at runtime. Everything the renderer uses is bundled by Vite, so it belongs in `devDependencies`. A new package that the main process imports must go in `dependencies`.
 
-The exes aren't code-signed, so Windows SmartScreen warns on first run (**More info → Run anyway**).
+The installer isn't code-signed, so Windows SmartScreen warns when it's first run (**More info → Run anyway**).
 
 If the build fails with `EPERM: operation not permitted, rename …\electron-builder\Cache\…`, antivirus is holding a freshly downloaded tool archive. Run `npx electron-builder --win` again. Each attempt caches a bit more, so it succeeds after one or two retries, and later builds don't download anything.
+
+## Releasing
+
+Releases go to this repo's [GitHub Releases](https://github.com/joe-p-anderson/latex-editor/releases). Pushing a `v*` tag runs `.github/workflows/release.yml` on GitHub Actions: it checks the tag matches `package.json`'s version, runs the unit tests, builds the app, and uploads the installer, its `.blockmap` and `latest.yml` to a **draft** release. Nobody sees a draft, so nothing reaches students until you publish it. To release:
+
+1. Bump `version` in `package.json` (for example with `npm version patch --no-git-tag-version`). Installed copies only compare version numbers, so a release without a bump reaches nobody.
+2. Commit the bump.
+3. Tag it `v<version>`, for example `git tag v0.2.1`.
+4. Push the commit and the tag: `git push && git push origin v0.2.1`.
+5. Wait for the **Release** workflow on the Actions tab to finish. If the tag doesn't match `package.json`'s version, it fails before building anything.
+6. Open the draft on the Releases page, download its installer and try it, then write the release notes.
+7. Click **Publish release**.
+
+A release can't be taken back: installed copies ignore a version lower than their own. To undo a bad release, fix it and release a higher version.
+
+### Install guide for students
+
+Paste this into the course LMS:
+
+> 1. Install [MiKTeX](https://miktex.org/download), which endleaf uses to build your documents.
+> 2. Download the endleaf installer (`endleaf-setup-<version>.exe`) from https://github.com/joe-p-anderson/latex-editor/releases/latest and run it.
+> 3. Windows may warn that it protected your PC. Click **More info → Run anyway**. It's safe: the warning appears because the installer isn't signed.
+>
+> endleaf updates itself after that.
 
 ## Testing
 
