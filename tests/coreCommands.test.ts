@@ -173,6 +173,43 @@ describe('Help → Getting Started', () => {
   })
 })
 
+describe('Help → the report items', () => {
+  const REPORTS = ['help.reportBug', 'help.requestFeature', 'help.emailReport']
+
+  it('come after Show Hints Again and before About endleaf, in this order', () => {
+    const help = registry()
+      .reg.all()
+      .filter((c) => c.category === 'Help' && c.menuOrder !== undefined)
+    const order = (id: string) => help.find((c) => c.id === id)!.menuOrder!
+    const orders = REPORTS.map(order)
+    expect(orders[0]).toBeGreaterThan(40) // Show Hints Again
+    expect([...orders].sort((a, b) => a - b)).toEqual(orders)
+    expect(new Set(orders).size).toBe(3)
+    expect(orders[2]).toBeLessThan(order('help.about'))
+  })
+
+  it('are in the palette with or without a vault, found by their keywords', () => {
+    for (const ctx of [NONE, TEX]) {
+      expect(labels(ctx)).toEqual(expect.arrayContaining(['Help: Report a Bug…', 'Help: Request a Feature…', 'Help: Email a Report…']))
+    }
+    const found = (q: string) => searchCommands(registry().reg.available(NONE), q).map((c) => c.id)
+    expect(found('github')).toEqual(expect.arrayContaining(['help.reportBug', 'help.requestFeature']))
+    expect(found('suggestion')).toContain('help.requestFeature')
+    expect(found('no account')).toContain('help.emailReport')
+    expect(found('mail')).toContain('help.emailReport')
+  })
+
+  it('each run its own action', () => {
+    const { reg, ran } = registry()
+    for (const id of REPORTS) reg.run(id, NONE)
+    expect(ran).toEqual(['reportBug', 'requestFeature', 'emailReport'])
+  })
+
+  it('replace Report an Issue', () => {
+    expect(registry().reg.get('help.reportIssue')).toBeUndefined()
+  })
+})
+
 describe('the empty editor', () => {
   it('lists the main keys from the registry, as a .tex file would run them', () => {
     const { reg } = registry()

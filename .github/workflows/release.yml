@@ -1,0 +1,38 @@
+# Builds the Windows installer when a version tag (v0.2.0, …) is pushed, and
+# uploads it with latest.yml and its blockmap to a draft GitHub release.
+# Nothing reaches students until the draft is published by hand.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches package.json's version
+        shell: bash
+        run: node scripts/check-release-tag.mjs "$GITHUB_REF_NAME"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run build
+
+      - name: Package and upload to a draft release
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

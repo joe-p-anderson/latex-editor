@@ -312,7 +312,7 @@ export interface Api {
   setSpellcheckMenu(on: boolean): Promise<void>
   /** Opens a credit link (Detexify's sites) or a new endleaf issue in the browser; no other sites. */
   openExternal(url: string): Promise<void>
-  /** The version, Electron/Chromium versions, OS and TeX distribution, for Help → About and Report an Issue. */
+  /** The version, Electron/Chromium versions, OS and TeX distribution, for Help → About and the report items. */
   about(): Promise<AboutInfo>
   /** Starts reading finger positions from the trackpad (Windows Precision Touchpad), with its aspect ratio. */
   touchpadStart(): Promise<{ ok: true; aspect: number } | { ok: false; error: string }>

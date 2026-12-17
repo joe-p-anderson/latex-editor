@@ -59,7 +59,10 @@ export interface CoreActions {
   recompile(): boolean
   syncForward(): void
   keyboardShortcuts(): void
-  reportIssue(): void
+  /** Help → Report a Bug…, Request a Feature… and Email a Report…: open the bug form, the feature form or a new email. */
+  reportBug(): void
+  requestFeature(): void
+  emailReport(): void
   about(): void
 }
 
@@ -149,7 +152,9 @@ export function coreCommands(a: CoreActions): Command[] {
     // Help: Getting Started (20) and Show Hints Again (40) are registered by their own features; `menuOrder` places them
     { id: 'help.keyboardShortcuts', title: 'Keyboard Shortcuts', category: 'Help', key: 'Mod-k Mod-s', keywords: ['keys', 'keybindings', 'hotkeys'], menuOrder: 10, run: always(a.keyboardShortcuts) },
     { id: 'help.mathShortcuts', title: 'Maths Shortcuts…', category: 'Help', keywords: ['math', 'snippets'], menuOrder: 30, when: V, run: always(a.mathShortcuts) },
-    { id: 'help.reportIssue', title: 'Report an Issue…', category: 'Help', keywords: ['bug', 'feedback', 'github'], menuOrder: 50, run: always(a.reportIssue) },
+    { id: 'help.reportBug', title: 'Report a Bug…', category: 'Help', keywords: ['bug', 'issue', 'problem', 'github'], menuOrder: 50, run: always(a.reportBug) },
+    { id: 'help.requestFeature', title: 'Request a Feature…', category: 'Help', keywords: ['idea', 'suggestion', 'feature', 'github'], menuOrder: 52, run: always(a.requestFeature) },
+    { id: 'help.emailReport', title: 'Email a Report…', category: 'Help', keywords: ['email', 'mail', 'bug', 'no account'], menuOrder: 54, run: always(a.emailReport) },
     { id: 'help.about', title: 'About endleaf', category: 'Help', keywords: ['version'], menuOrder: 60, run: always(a.about) },
   ]
 }
