@@ -75,10 +75,11 @@ describe('paperFiles', () => {
       '5_Results.tex',
       '67_discussionconclusion.tex',
       'A_Appendices.tex',
+      'b_new_appendix.tex',
     ])
     expect(files.every((f) => f.exists && !f.off)).toBe(true)
     expect(files[3]).toMatchObject({ parent: 'main.tex', depth: 1, include: { line: lineOf('main.tex', '\\input{3_reduced}') } })
-    expect(texts.size).toBe(8)
+    expect(texts.size).toBe(9)
   })
 
   it('nests, marks what is switched off, survives cycles and missing files', async () => {
@@ -111,7 +112,7 @@ describe('PaperModel', () => {
   it('numbers each file from where the one before it ended, as revtex does', async () => {
     const m = await load()
     expect(m.style).toBe('revtex')
-    expect(['1_Intro.tex', '3_reduced.tex', '67_discussionconclusion.tex', 'A_Appendices.tex'].map((f) => m.sectionsOf(f))).toEqual(['I', 'III', 'VI–VII', 'A–B'])
+    expect(['1_Intro.tex', '3_reduced.tex', '67_discussionconclusion.tex', 'A_Appendices.tex', 'b_new_appendix.tex'].map((f) => m.sectionsOf(f))).toEqual(['I', 'III', 'VI–VII', 'A–B', 'C'])
     const disc = m.files.get('67_discussionconclusion.tex')!.headings
     expect(disc.slice(0, 2).map((h) => [h.number, h.ref])).toEqual([['VI', 'VI'], ['A', 'VI A']])
     expect(m.files.get('A_Appendices.tex')!.headings[0].number).toBe('Appendix A')
@@ -122,8 +123,9 @@ describe('PaperModel', () => {
     // The first equation of the second appendix.
     expect(m.labels.get('eq:MainAv')!.number).toBe('B1')
     expect(m.labels.get('sec:3_reduced_descriptions')).toMatchObject({ number: 'III', file: '3_reduced.tex' })
-    // As LaTeX numbered them in a real build of this paper (its main.aux).
-    const built = { 'eq:orientationDef': '5a', 'eq:orientationExponential': '6', 'eq:1circavAltens': '35e', 'eq:12_dirac_alignment': '46c', 'eq:18_loctoglobclos': '66', 'applicability-of-results': 'VI A', 'fig:reactionmaps': '6', 'eq:19_gamma_int1': 'B10b', 'eq:19_gamma_int2': 'B12' }
+    // As LaTeX numbered them in a real build of this paper (its main.aux),
+    // plus two for the align added to 3_reduced.tex since, before the last two equations here.
+    const built = { 'eq:orientationDef': '5a', 'eq:orientationExponential': '6', 'eq:1circavAltens': '35e', 'eq:12_dirac_alignment': '48c', 'eq:18_loctoglobclos': '68', 'applicability-of-results': 'VI A', 'fig:reactionmaps': '6', 'eq:19_gamma_int1': 'B10b', 'eq:19_gamma_int2': 'B12' }
     for (const [key, number] of Object.entries(built)) expect([key, m.labels.get(key)?.number]).toEqual([key, number])
   })
 
@@ -139,8 +141,8 @@ describe('PaperModel', () => {
     // main.tex: each \input moves the counters on by what its file holds.
     const main = readFileSync(resolve(VAULT, 'main.tex'), 'utf8').replace(/\r\n/g, '\n')
     const root = liveModel(main, DEFAULT_LISTS, m.options('main.tex'))
-    expect(root.nodes.filter((n) => n.kind === 'include')).toHaveLength(7)
-    expect(root.end.sec[1]).toBe(m.files.get('A_Appendices.tex')!.end.sec[1])
+    expect(root.nodes.filter((n) => n.kind === 'include')).toHaveLength(8)
+    expect(root.end.sec[1]).toBe(m.files.get('b_new_appendix.tex')!.end.sec[1])
   })
 
   it('knows the \\bibitem keys of a thebibliography in another file of the paper', async () => {
