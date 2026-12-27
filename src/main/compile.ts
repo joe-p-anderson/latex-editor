@@ -17,7 +17,7 @@ import { parseLog } from './logparser'
 import { definitionsFor } from './macros'
 import { buildFormat, dropFormat, preambleHash, preambleOf, usableFormat } from './preamble'
 import { declaredPaperOf, paperGraph } from './project'
-import { dirOf, isDocument, magicRoot, type PaperFile } from '../shared/project'
+import { dirOf, isDocument, isWrapper, magicRoot, type PaperFile } from '../shared/project'
 import { labelsIn, sectionDocument } from '../shared/sectiondoc'
 import { citedKeys } from '../shared/bibtex'
 import type { Counters } from '../shared/livemodel'
@@ -45,17 +45,20 @@ const badFormats = new Set<string>()
 
 /**
  * Which document to compile when `rel` is saved. In order: a `% !TEX root`
- * magic comment, the file itself if it has a \documentclass, a paper marked
- * in .vault.json that includes it, otherwise the last document compiled (so
- * saving an \input'ed piece rebuilds its parent). `text` is the file's
- * unsaved text, when there is some.
+ * magic comment, the file itself if it has a \documentclass or wraps a
+ * document that does (see isWrapper), a paper marked in .vault.json that
+ * includes it, otherwise the last document compiled (so saving an \input'ed
+ * piece rebuilds its parent). `buffers` is unsaved text by vault-relative
+ * path, read in place of the files.
  */
-export async function resolveRoot(vault: Vault, rel: string, text?: string): Promise<string | null> {
+export async function resolveRoot(vault: Vault, rel: string, buffers?: Record<string, string> | null): Promise<string | null> {
   if (!rel.endsWith('.tex')) return lastRoot
-  text ??= await readFile(vault.abs(rel), 'utf8')
+  const text = buffers?.[rel] ?? (await readFile(vault.abs(rel), 'utf8'))
   const magic = magicRoot(rel, text)
   if (magic) return magic
   if (isDocument(text)) return rel
+  const read = async (r: string) => buffers?.[r] ?? readFile(vault.abs(r), 'utf8').catch(() => null)
+  if (await isWrapper(rel, text, read)) return rel
   return (await declaredPaperOf(vault, rel)) ?? lastRoot
 }
 
@@ -76,7 +79,7 @@ export function compile(vault: Vault, rel: string): Promise<CompileResult> {
  * to pdf/. Null when `rel` doesn't lead to a document.
  */
 export async function compileDraft(vault: Vault, rel: string, buffers: Record<string, string>): Promise<CompileResult | null> {
-  const root = await resolveRoot(vault, rel, buffers[rel]).catch(() => null)
+  const root = await resolveRoot(vault, rel, buffers).catch(() => null)
   if (!root) return null
   return build(vault, rel, buffers)
 }
@@ -84,7 +87,7 @@ export async function compileDraft(vault: Vault, rel: string, buffers: Record<st
 async function build(vault: Vault, rel: string, buffers: Record<string, string> | null): Promise<CompileResult> {
   const started = Date.now()
   const draft = !!buffers
-  const root = await resolveRoot(vault, rel, buffers?.[rel])
+  const root = await resolveRoot(vault, rel, buffers)
   if (!root) {
     return {
       ok: false, root: rel, passes: 0, pdf: null, durationMs: 0, log: '', draft,
@@ -333,7 +336,7 @@ export async function compileSection(
   label: string,
 ): Promise<CompileResult | null> {
   const started = Date.now()
-  const root = await resolveRoot(vault, rel, buffers[rel]).catch(() => null)
+  const root = await resolveRoot(vault, rel, buffers).catch(() => null)
   if (!root) return null
   const relDir = posix.dirname(root) === '.' ? '' : posix.dirname(root)
   const name = posix.basename(root, '.tex')

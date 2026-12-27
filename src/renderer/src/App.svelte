@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { BibInfo, CompileResult, EditorContext, PaperInfo, Problem, QuickFix, SectionTarget, TextEdit, TreeNode, VaultInfo, NewVaultPick, UpdateReady } from '@shared/api'
-  import { dirOf, isDocument, magicRoot, parseIncludes, rootComment, type Include } from '@shared/project'
+  import { dirOf, isDocument, isWrapper, magicRoot, parseIncludes, passesClassOptions, rootComment, type Include } from '@shared/project'
   import { extractRange, extractSection, includeBlock, inlineInclude, moveInclude, placeNewFile, renameIncludes, renumberPlan, slugify, toggleInclude } from '@shared/paperedit'
   import PaperMap, { type PaperMapActions } from './lib/PaperMap.svelte'
   import { PaperModel } from '@shared/papermodel'
@@ -701,13 +701,17 @@
 
   /**
    * The document the open file belongs to: its paper's root, or the file
-   * itself when it's a document, or the last one built.
+   * itself when it's a document or wraps one, or the last one built. Agrees
+   * with resolveRoot in the main process.
    */
   async function rootOfActive(): Promise<string | null> {
-    if (!active) return null
-    if (paper && (paper.root === active || paper.files.some((f) => f.rel === active))) return paper.root
-    const own = normalizeEol((await textOf(active).catch(() => '')) ?? '')
-    return isDocument(own) ? active : (result?.root ?? null)
+    const rel = active
+    if (!rel) return null
+    const own = normalizeEol((await textOf(rel).catch(() => '')) ?? '')
+    // Before the paper, which is only worked out again on a save.
+    if (!magicRoot(rel, own) && (await isWrapper(rel, own, (r) => textOf(r).catch(() => null)))) return rel
+    if (paper && (paper.root === rel || paper.files.some((f) => f.rel === rel))) return paper.root
+    return isDocument(own) ? rel : (result?.root ?? null)
   }
 
   /**
@@ -2275,7 +2279,7 @@
         <!-- Contents: the open file's outline, or the paper map for a file of a marked paper. -->
         <div class="side-body contents-view" hidden={view !== 'contents'}>
           {#if active?.endsWith('.tex')}
-            {#if paper && !paper.declared && paper.files.length > 1}
+            {#if paper && !paper.declared && paper.files.length > 1 && !passesClassOptions(paper.texts[paper.root] ?? '')}
               <div class="paper-offer">
                 <span><strong>{paper.root.split('/').pop()}</strong> brings in {paper.files.length - 1} other file{paper.files.length === 2 ? '' : 's'}. Treat it as a multi-part paper, so each file builds it and numbers as part of it?</span>
                 <button onclick={() => markPaper(true)}>Mark as paper</button>

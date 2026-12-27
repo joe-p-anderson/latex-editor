@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { includeCandidates, magicRoot, paperFiles, parseIncludes, rootComment } from '../src/shared/project'
+import { includeCandidates, isWrapper, magicRoot, paperFiles, parseIncludes, rootComment } from '../src/shared/project'
 import { PaperModel } from '../src/shared/papermodel'
 import { freshCounters, liveModel } from '../src/shared/livemodel'
 import { sectionDocument } from '../src/shared/sectiondoc'
@@ -58,6 +58,41 @@ describe('resolution', () => {
     expect(rootComment('paper/sec/intro.tex', 'paper/main.tex')).toBe('% !TEX root = ../main.tex')
     expect(rootComment('other/x.tex', 'paper/main.tex')).toBe('% !TEX root = ../paper/main.tex')
     expect(magicRoot('paper/sec/intro.tex', '% !TEX root = ../main.tex\n')).toBe('paper/main.tex')
+  })
+})
+
+describe('isWrapper', () => {
+  const PASS = '\\PassOptionsToClass{twocolumn}{article}\n'
+  const DOC = '\\documentclass{article}\n\\begin{document}x\\end{document}\n'
+  const wraps = (text: string, files: Record<string, string>, rel = 'wrap.tex') => isWrapper(rel, text, async (r) => files[r] ?? null)
+
+  it('is a file that passes class options to a document it includes', async () => {
+    expect(await wraps(`${PASS}\\input{doc.tex}\n`, { 'doc.tex': DOC })).toBe(true)
+    expect(await wraps(`${PASS}\\input{doc}\n`, { 'doc.tex': DOC })).toBe(true)
+    expect(await wraps(`${PASS}\\input{doc}\n`.replace(/\n/g, '\r\n'), { 'doc.tex': DOC })).toBe(true)
+  })
+
+  it('finds the document beside a wrapper in a subfolder, before one at the vault root', async () => {
+    const text = `${PASS}\\input{doc}\n`
+    expect(await wraps(text, { 'sub/doc.tex': DOC }, 'sub/wrap.tex')).toBe(true)
+    expect(await wraps(text, { 'doc.tex': DOC }, 'sub/wrap.tex')).toBe(true)
+    expect(await wraps(text, { 'sub/doc.tex': 'a piece', 'doc.tex': DOC }, 'sub/wrap.tex')).toBe(false)
+  })
+
+  it('is not one when either line is commented out or missing', async () => {
+    const files = { 'doc.tex': DOC }
+    expect(await wraps(`% ${PASS}\\input{doc}\n`, files)).toBe(false)
+    expect(await wraps(`${PASS}% \\input{doc}\n`, files)).toBe(false)
+    expect(await wraps(PASS, files)).toBe(false)
+    expect(await wraps(`${PASS}\\input{gone}\n`, files)).toBe(false)
+  })
+
+  it('is not a section with a standalone figure, a piece of a paper, or a document itself', async () => {
+    const files = { 'fig.tex': '\\documentclass{standalone}\n', 'piece.tex': 'words', 'off.tex': `% ${DOC}` }
+    expect(await wraps('\\section{A}\n\\input{fig}\n', files)).toBe(false)
+    expect(await wraps(`${PASS}\\input{piece}\n`, files)).toBe(false)
+    expect(await wraps(`${PASS}\\input{off}\n`, { 'off.tex': '% \\documentclass{article}\n' })).toBe(false)
+    expect(await wraps(`${PASS}${DOC}\\input{fig}\n`, files)).toBe(false)
   })
 })
 

@@ -180,3 +180,28 @@ export function magicRoot(rel: string, text: string): string | null {
 
 /** Whether `text` is a document of its own (an uncommented \documentclass). */
 export const isDocument = (text: string): boolean => /^[^%\n]*\\documentclass/m.test(text)
+
+/** Whether `text` passes options on to a class it doesn't load itself (an uncommented \PassOptionsToClass, no \documentclass). */
+export const passesClassOptions = (text: string): boolean => /^[^%\n]*\\PassOptionsToClass(?![A-Za-z])/m.test(text) && !isDocument(text)
+
+/**
+ * Whether `rel`, with text `text`, is a wrapper: it passes options to a class
+ * and \inputs a whole document that uses it (\PassOptionsToClass{twocolumn}{article}
+ * \input{paper}). It builds as a document of its own. Including a document
+ * isn't enough by itself: a section can \input a standalone figure.
+ * `read` gives a file's text (null when it can't be read).
+ */
+export async function isWrapper(rel: string, text: string, read: (rel: string) => Promise<string | null>): Promise<boolean> {
+  if (!passesClassOptions(text)) return false
+  const dir = dirOf(rel)
+  for (const inc of parseIncludes(text)) {
+    if (inc.commented) continue
+    for (const candidate of includeCandidates(inc, dir, dir).candidates) {
+      const included = await read(candidate)
+      if (included == null) continue
+      if (isDocument(included)) return true
+      break // TeX reads the first one it finds
+    }
+  }
+  return false
+}

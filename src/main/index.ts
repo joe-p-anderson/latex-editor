@@ -347,7 +347,7 @@ ipcMain.handle('compile', (_e, rel: string) => compile(requireVault(), rel))
 ipcMain.handle('compile:draft', (_e, rel: string, buffers: Record<string, string>) => compileDraft(requireVault(), rel, buffers))
 ipcMain.handle('compile:section', async (_e, rel: string, buffers: Record<string, string>, target: SectionTarget, saving: boolean) => {
   const v = requireVault()
-  const root = await resolveRoot(v, rel, buffers[rel]).catch(() => null)
+  const root = await resolveRoot(v, rel, buffers).catch(() => null)
   if (!root) return compileDraft(v, rel, buffers)
   const full = async (reason: string) => {
     const r = Object.keys(buffers).length ? await compileDraft(v, rel, buffers) : await compile(v, rel)
@@ -506,7 +506,7 @@ ipcMain.handle('bib:info', async (_e, rel: string) => {
 })
 ipcMain.handle('paper:info', async (_e, rel: string, overrides?: Record<string, string>) => {
   const v = requireVault()
-  const root = await resolveRoot(v, rel).catch(() => null)
+  const root = await resolveRoot(v, rel, overrides).catch(() => null)
   if (root) {
     const info = await paperInfo(v, root, overrides)
     if (root === rel || info.files.some((f) => f.rel === rel)) return info
